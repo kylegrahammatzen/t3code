@@ -121,6 +121,8 @@ export function SidebarSectionHeader(props: {
   dragging?: boolean;
   isDropTarget?: boolean;
   toggle: { expanded: boolean; onToggle: () => void };
+  /** A button laid over the line, before the count. */
+  action?: ReactNode;
 }) {
   const shelf =
     props.marker === "working-header"
@@ -132,7 +134,7 @@ export function SidebarSectionHeader(props: {
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn("relative mx-0.5 h-8", props.className)}
+      className={cn("relative mx-0.5 mt-3 mb-0.5 h-6", props.className)}
     >
       <CollapsibleSectionHeader
         data-sidebar-row={props.count > 0 ? `shelf:${shelf}` : undefined}
@@ -140,10 +142,12 @@ export function SidebarSectionHeader(props: {
         expanded={props.count > 0 ? props.toggle.expanded : undefined}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={props.count > 0 ? `sidebar-${shelf}-shelf-toggle` : undefined}
+        dense
         accessory={<span className="font-normal tabular-nums">{props.count}</span>}
       >
         {props.label}
       </CollapsibleSectionHeader>
+      {props.action}
     </SortableSidebarMarker>
   );
 }

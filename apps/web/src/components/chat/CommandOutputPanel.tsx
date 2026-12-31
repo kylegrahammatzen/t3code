@@ -22,6 +22,7 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import type { TurnItemSource } from "./timelineRowContext";
 import { isPressMove } from "~/lib/pressPointer";
+import { LoadingLines } from "~/components/LoadingLines";
 
 const FOLLOW_SLACK_PX = 8;
 
@@ -80,9 +81,9 @@ export function CommandOutputPanel(props: {
     }
     if (data === null) {
       return (
-        <div className="text-muted-foreground italic">
+        <LoadingLines className="py-1">
           <T>Loading output…</T>
-        </div>
+        </LoadingLines>
       );
     }
     return data.running ? null : (

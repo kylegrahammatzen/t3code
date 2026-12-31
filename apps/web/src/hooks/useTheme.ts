@@ -11,6 +11,7 @@ import {
   isKnownThemePreference,
   getThemePreferenceMode,
   getThemePreviewAppearance,
+  GRAPHITE_THEME,
   parseThemeHalves,
   resolveDesktopTheme,
   resolveThemeAppearance,
@@ -418,6 +419,21 @@ function readSnapshot({
   const followSystem = appearanceMode === "system";
   const systemDark = followSystem ? getSystemDark() : false;
   const themeHalves = readStoredThemeHalves(onReadFailure);
+
+  // Keep the user's mode and saved palettes. With no selection, paint Graphite without
+  // writing a theme id that the bundled frontend cannot read.
+  if (theme === "system" && themeHalves === null && typeof window !== "undefined") {
+    try {
+      if (
+        window.localStorage.getItem(STORAGE_KEY) === null &&
+        window.localStorage.getItem(THEME_HALVES_STORAGE_KEY) === null
+      ) {
+        theme = GRAPHITE_THEME.id;
+      }
+    } catch {
+      onReadFailure?.();
+    }
+  }
 
   const resolvedTheme = resolveThemeAppearance(
     theme,

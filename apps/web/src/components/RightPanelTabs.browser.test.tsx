@@ -188,8 +188,6 @@ describe("add surface launcher", () => {
       <RightPanelTabs
         {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
         open
-        surfaces={[]}
-        activeSurfaceId={null}
         keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
         onAddFiles={onAddFiles}
       >
@@ -215,6 +213,32 @@ describe("add surface launcher", () => {
       expect(onAddFiles).toHaveBeenCalledTimes(1);
     });
     await expect.element(menu).not.toBeInTheDocument();
+  });
+
+  it("shows no + button in an empty panel, and Mod+T focuses its list", async () => {
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    const onAddFiles = vi.fn();
+    await using screen = await render(
+      <RightPanelTabs
+        {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+        open
+        surfaces={[]}
+        activeSurfaceId={null}
+        keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+        onAddFiles={onAddFiles}
+      >
+        {null}
+      </RightPanelTabs>,
+    );
+
+    await expect
+      .element(screen.getByRole("button", { name: /Add panel surface/ }))
+      .not.toBeInTheDocument();
+    expect(await pressModT()).toBe(true);
+    await userEvent.keyboard("f");
+    await vi.waitFor(() => {
+      expect(onAddFiles).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

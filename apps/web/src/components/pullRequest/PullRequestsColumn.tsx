@@ -95,7 +95,6 @@ export function PullRequestsColumn({
   filtersMenu,
   savedViewsMenu,
   rightPanelControl,
-  titlebarControls,
   rightPanelOpen,
   maximizedAway,
   listBody,
@@ -116,7 +115,6 @@ export function PullRequestsColumn({
   filtersMenu: ReactNode;
   savedViewsMenu: ReactNode;
   rightPanelControl: ReactNode;
-  titlebarControls: ReactNode;
   rightPanelOpen: boolean;
   maximizedAway: boolean;
   listBody: ReactNode;
@@ -180,16 +178,15 @@ export function PullRequestsColumn({
       {...contentArea}
       inert={maximizedAway}
       className={cn(
-        "@container/pr-list flex min-h-0 min-w-0 flex-col overflow-x-hidden bg-background",
+        "workspace-card @container/pr-list flex min-h-0 min-w-0 flex-col overflow-x-hidden",
         maximizedAway ? "w-0 flex-none" : "flex-1",
       )}
     >
       <WorkspacePageHeader
         electron={isElectron}
         reserveNativeControls={!rightPanelOpen}
-        className="relative bg-background"
+        className="relative bg-background md:pr-(--workspace-title-inset)"
       >
-        {titlebarControls}
         {condensed ? (
           <WorkspaceBreadcrumb ariaLabel={gt`Pull request scope`} className="overflow-hidden">
             <WorkspaceBreadcrumbItem current className={cn(searchExpanded && "sr-only")}>
@@ -252,6 +249,7 @@ export function PullRequestsColumn({
       <div
         ref={scrollRef}
         className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
+        data-workspace-toolbar-page
       >
         <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
           <div className="flex flex-col gap-3">

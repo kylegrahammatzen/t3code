@@ -513,9 +513,10 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("long lines code blocks diffs file previews")],
   },
   {
-    id: "composer-context",
-    title: msg("Composer context"),
+    id: "home-charts",
+    title: msg("Usage charts"),
     to: "/settings/appearance",
+    searchTerms: [msg("new thread page usage rate limits tokens activity heatmap")],
   },
   {
     id: "shared-panel-width",
@@ -1986,9 +1987,9 @@ const SETTINGS_SUBSECTIONS = {
       "sidebar-row-layout",
       "effort-display",
       "math-rendering",
+      "home-charts",
       "panel-animations",
       "environment-identification",
-      "composer-context",
     ],
   },
   typography: {

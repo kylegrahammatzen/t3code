@@ -8,6 +8,7 @@ import { getRenderedAppearance, subscribeRenderedAppearance } from "../hooks/use
 import { resolveDiffThemeName } from "../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../lib/syntaxHighlighting";
 import { subscribeToThemeSyntax } from "../themePalette";
+import { LoadingLines } from "~/components/LoadingLines";
 
 export class DiffWorkerError extends Schema.TaggedError<DiffWorkerError>()("DiffWorkerError", {
   operation: Schema.Literals(["create-worker", "get-render-options", "set-render-options"]),
@@ -99,12 +100,9 @@ function DiffWorkerReady({ children }: { children?: ReactNode }) {
   return ready ? (
     children
   ) : (
-    <div
-      role="status"
-      className="flex min-h-0 flex-1 items-center justify-center p-4 text-xs text-muted-foreground"
-    >
+    <LoadingLines lines={6} className="min-h-0 flex-1 p-4">
       <T>Loading code...</T>
-    </div>
+    </LoadingLines>
   );
 }
 

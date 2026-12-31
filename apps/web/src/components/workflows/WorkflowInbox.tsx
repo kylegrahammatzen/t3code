@@ -75,6 +75,7 @@ import {
 } from "./WorkflowRunFeed";
 import { useWorkflowRunPhase, WORKFLOW_TONE_TEXT, WorkflowRunTrack } from "./WorkflowRunProgress";
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
+import { LoadingLines } from "~/components/LoadingLines";
 import {
   workflowInboxLinks,
   workflowInboxNext,
@@ -1120,9 +1121,9 @@ export function WorkflowInbox({
     />
   );
   const loadingRun = (
-    <p className="p-4 text-xs text-muted-foreground" role="status">
+    <LoadingLines lines={5} className="p-4">
       <T>Loading the run…</T>
-    </p>
+    </LoadingLines>
   );
 
   return (

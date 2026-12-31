@@ -36,6 +36,7 @@ import {
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
 import { WorkflowInbox } from "./WorkflowInbox";
+import { LoadingLines } from "~/components/LoadingLines";
 import {
   activeWorkflowPaneTab,
   toggleWorkflowPaneTab,
@@ -372,9 +373,9 @@ export function WorkflowsPage() {
           {editing && fileEnvironmentId !== null ? (
             <Suspense
               fallback={
-                <p className="p-6 text-sm text-muted-foreground" role="status">
+                <LoadingLines lines={6} className="p-6">
                   <T>Loading the editor…</T>
-                </p>
+                </LoadingLines>
               }
             >
               <div
@@ -410,9 +411,9 @@ export function WorkflowsPage() {
               </div>
             </Suspense>
           ) : starting ? (
-            <p className="p-6 text-sm text-muted-foreground" role="status">
+            <LoadingLines lines={6} className="p-6">
               {editing ? <T>Loading the workflow files…</T> : <T>Loading workflow runs…</T>}
-            </p>
+            </LoadingLines>
           ) : away !== null ? (
             <WorkflowsEmpty
               title={gt`${{ name: away }} is not connected`}

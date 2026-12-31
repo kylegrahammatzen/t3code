@@ -6,6 +6,8 @@
 
 <h1 align="center">T3 Code</h1>
 
+<p align="center"><a href="./apps/web/GRAPHITE.md"><strong>Set up Graphite</strong></a> · Custom frontend for desktop 0.1.19-nightly.20261231.7085</p>
+
 <p align="center">The open-source control plane for coding agents.</p>
 
 <p align="center">

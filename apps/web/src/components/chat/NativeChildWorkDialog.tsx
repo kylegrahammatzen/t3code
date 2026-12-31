@@ -11,6 +11,7 @@ import { useState } from "react";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { Button } from "../ui/button";
+import { LoadingLines } from "~/components/LoadingLines";
 import {
   Dialog,
   DialogDescription,
@@ -72,9 +73,9 @@ function NativeChildWorkContent(props: {
         {query.error !== null ? (
           <p className="text-sm text-destructive-foreground">{query.error}</p>
         ) : children === undefined ? (
-          <p className="text-sm text-muted-foreground">
+          <LoadingLines>
             <T>Loading…</T>
-          </p>
+          </LoadingLines>
         ) : children.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             <T>The provider has no record of which subagents this call started.</T>

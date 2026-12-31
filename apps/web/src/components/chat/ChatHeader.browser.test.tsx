@@ -40,8 +40,7 @@ function header(title: string) {
         originTitle={null}
         originDescription={null}
         onOpenOrigin={() => {}}
-        rightPanelOpen={false}
-        onNewThreadInProject={() => {}}
+        canPickProject
       />
       <div tabIndex={0}>Outside rename</div>
     </>
@@ -105,7 +104,6 @@ it("does not open the current thread's menu when the parent is right-clicked", a
       onOpenOrigin={() => {}}
       originThreadEnvironmentId={EnvironmentId.make("environment")}
       originThreadId={ThreadId.make("parent")}
-      rightPanelOpen={false}
     />,
   );
   await screen

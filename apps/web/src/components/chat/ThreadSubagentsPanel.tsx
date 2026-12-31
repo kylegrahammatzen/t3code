@@ -959,7 +959,7 @@ export function ThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
         {loadingEmpty ? (
           <>
             <Spinner size="sm" />
-            <p className="text-xs text-muted-foreground">
+            <p className="sr-only">
               <T>Loading…</T>
             </p>
           </>

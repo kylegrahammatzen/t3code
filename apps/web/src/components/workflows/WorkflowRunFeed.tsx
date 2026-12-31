@@ -95,6 +95,7 @@ import {
 import type { WorkflowPaneTab } from "./workflowPane.logic";
 import { WorkflowReferenceChip } from "./WorkflowReferences";
 import { useWorkflowThreadOpen } from "./useWorkflowThreadOpen";
+import { LoadingLines } from "~/components/LoadingLines";
 
 /** An agent's thread, as a step names it: the linked environment it is in, or null for this one. */
 export interface WorkflowThreadTarget {
@@ -616,9 +617,9 @@ export function WorkflowRunFeed({
             {detail.error ? (
               <p className="mt-4 text-xs text-destructive">{detail.error}</p>
             ) : feed === null ? (
-              <p className="mt-4 text-xs text-muted-foreground" role="status">
+              <LoadingLines className="mt-4">
                 <T>Loading steps…</T>
-              </p>
+              </LoadingLines>
             ) : null}
             {/* A question the run already asks is answerable without its step history. */}
             {run.status === "paused" ? (

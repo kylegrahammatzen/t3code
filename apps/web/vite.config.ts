@@ -6,7 +6,7 @@ import compression from "compression";
 import { playwright } from "vite-plus/test/browser-playwright";
 import { defineProject, type TestProjectInlineConfiguration } from "vite-plus/test/config";
 import "vite-plus/test/config";
-import { defineConfig, type Connect, type Plugin } from "vite-plus";
+import { defineConfig, normalizePath, type Connect, type Plugin } from "vite-plus";
 import * as Hash from "effect/Hash";
 import pkg from "./package.json" with { type: "json" };
 import pdfjsPkg from "pdfjs-dist/package.json" with { type: "json" };
@@ -405,6 +405,10 @@ function bootstrapTitlePlugin(): Plugin {
   };
 }
 
+// T3 tags releases before bumping the manifest. Keep the exact desktop base even in a
+// shallow clone of this branch. Update this alongside the source when rebasing Graphite.
+const customFrontendBaseVersion = "0.1.19-nightly.20261231.7085";
+
 // Allow Tailnet hosts for sharing; Tailscale-controlled DNS prevents attacker rebinding.
 const configuredAllowedHosts = (process.env.T3CODE_DEV_ALLOWED_HOSTS ?? "")
   .split(",")
@@ -418,7 +422,7 @@ export default defineConfig(({ command, mode }) => {
   const configuredAppVersion =
     process.env.APP_VERSION?.trim() ||
     (command === "build" && !builtDev
-      ? resolveTaggedSourceVersion(`${import.meta.dirname}/../..`, pkg.version)
+      ? resolveTaggedSourceVersion(`${import.meta.dirname}/../..`, customFrontendBaseVersion)
       : pkg.version);
   return {
     run: {
@@ -440,6 +444,17 @@ export default defineConfig(({ command, mode }) => {
     },
     assetsInclude: ["**/*.wasm"],
     plugins: [
+      {
+        name: "t3-interface-icons",
+        enforce: "pre",
+        resolveId(id, importer) {
+          // Vite ids use forward slashes on Windows too; import.meta.dirname does not.
+          const src = `${normalizePath(import.meta.dirname)}/src`;
+          if (id !== "lucide-react" || !importer?.startsWith(`${src}/`)) return;
+          if (/\/(interfaceIcons|lucideIconByName)\.ts$/.test(importer)) return;
+          return `${src}/lib/interfaceIcons.ts`;
+        },
+      },
       bootstrapTitlePlugin(),
       devCompressionPlugin(),
       desktopFrontendPlugin(),

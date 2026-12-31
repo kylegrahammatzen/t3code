@@ -425,7 +425,8 @@ it("a waiting send follows Auto balance to another machine, but not a project sw
     await userEvent.keyboard("{Enter}");
     if (wait === "base")
       await vi.waitFor(() => expect(listRefs).toHaveBeenCalledWith(expect.anything(), other));
-    await userEvent.click(page.getByRole("combobox", { name: "render" }));
+    // The title row and the headline both pick the project.
+    await userEvent.click(page.getByRole("combobox", { name: "render" }).last());
     await userEvent.click(page.getByRole("option", { name: /docs\s*On / }));
     await vi.waitFor(() => expect(store.getDraftSession(switched)?.environmentId).toBe(other));
     loaded.resolve();
@@ -1778,7 +1779,8 @@ it("the context meter drops Claude's limit when Codex is picked, before any mess
   await userEvent.keyboard("{Escape}");
   await expect.element(toggleDetails).toHaveAttribute("aria-pressed", "false");
   await toggleDetails.click();
-  await expect.element(page.getByText("Local checkout", { exact: true })).toBeVisible();
+  // The row under the composer names the checkout too, so look for the panel's own row.
+  await expect.element(page.getByLabelText("Run context: Local checkout")).toBeVisible();
   await expect.element(claudeContext).not.toBeInTheDocument();
 });
 
@@ -2115,4 +2117,49 @@ it("keeps an unused side chat with an unsent draft when closing its tab", async 
   await vi.waitFor(() =>
     expect(dispatchedCommands().map((command) => command.type)).toContain("thread.delete"),
   );
+});
+
+it("fits one provider to the checkout tray and hides the charts on narrow screens", async () => {
+  await import("~/index.css");
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  using _environment = installFakeEnvironment([], {
+    providers: [
+      {
+        ...CODEX_PROVIDER,
+        usageLimits: {
+          checkedAt: "2026-06-10T12:00:00.000Z",
+          windows: [
+            {
+              id: "secondary",
+              kind: "weekly",
+              label: "Weekly",
+              usedPercent: 31,
+              windowDurationMins: 7 * 24 * 60,
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const draft = DraftId.make("draft-home-charts");
+  useComposerDraftStore
+    .getState()
+    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draft);
+  await page.viewport(1440, 800);
+  await using app = await openApp(`/draft/${draft}`);
+  const charts = page.getByRole("region", { name: "Usage charts" });
+  const card = charts.getByRole("link", { name: /Codex/ });
+  await expect.element(card).toBeVisible();
+  const tray = app.container.querySelector('[data-slot="composer-context-strip"]')!;
+  const expected = tray.getBoundingClientRect();
+  const actual = card.element().getBoundingClientRect();
+  expect(actual.left).toBeCloseTo(expected.left);
+  expect(actual.right).toBeCloseTo(expected.right);
+  expect(actual.top).toBeGreaterThan(expected.bottom);
+  expect(actual.bottom).toBeLessThan(window.innerHeight);
+  await page.viewport(390, 844);
+  await expect.element(card).not.toBeInTheDocument();
 });

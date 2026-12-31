@@ -14,6 +14,8 @@ import { formatRelativeHourShort } from "@t3tools/shared/usageFormatCopy";
 import { cn } from "~/lib/utils";
 import { PROVIDER_ORDER, PROVIDER_PRESENTATION } from "./usageProviders";
 import { observeResize } from "~/lib/observeResize";
+import { DitherCanvas } from "../dither/DitherCanvas";
+import { ditherArea, type DitherGrid } from "../dither/ditherRaster";
 
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 260;
@@ -142,18 +144,44 @@ function smoothCurve(points: readonly Point[]): readonly CurveSegment[] {
   return segments;
 }
 
-function curvePath(segments: readonly CurveSegment[]): string {
-  const first = segments[0];
-  if (first === undefined) return "";
-  let path = `M${first.from.x.toFixed(2)},${first.from.y.toFixed(2)}`;
-  for (const segment of segments) {
-    path += ` C${segment.c1.x.toFixed(2)},${segment.c1.y.toFixed(2)} ${segment.c2.x.toFixed(2)},${segment.c2.y.toFixed(2)} ${segment.to.x.toFixed(2)},${segment.to.y.toFixed(2)}`;
-  }
-  return path;
+/** Height of the curve, from 0 to 1, at a place from 0 to 1 along the plot. */
+function curveLevel(curve: readonly CurveSegment[], position: number): number | null {
+  const index = Math.min(curve.length - 1, Math.floor(position * curve.length));
+  const segment = curve[index];
+  if (segment === undefined) return null;
+  // Periods are evenly spaced and control points sit at thirds, so x advances evenly with t.
+  const t = position * curve.length - index;
+  const s = 1 - t;
+  const y =
+    s ** 3 * segment.from.y +
+    3 * s ** 2 * t * segment.c1.y +
+    3 * s * t ** 2 * segment.c2.y +
+    t ** 3 * segment.to.y;
+  return (VIEW_HEIGHT - y) / VIEW_HEIGHT;
 }
 
-function areaPath(line: string) {
-  return line === "" ? "" : `${line} L${VIEW_WIDTH},${VIEW_HEIGHT} L0,${VIEW_HEIGHT} Z`;
+interface UsageSeries {
+  readonly provider: UsageProviderKind;
+  readonly loading: boolean;
+  readonly total: number;
+  readonly curve: readonly CurveSegment[];
+}
+
+/** Dithered areas, the largest at the back. Fills its positioned parent. */
+export function UsageAreas({ series }: { readonly series: readonly UsageSeries[] }) {
+  const colors = series.map(({ provider, loading }) => {
+    const { color } = PROVIDER_PRESENTATION[provider];
+    return loading ? `color-mix(in oklab, ${color} 40%, transparent)` : color;
+  });
+  const draw = (grid: DitherGrid) => {
+    series.forEach(({ curve }, color) =>
+      ditherArea(grid, (position) => {
+        const level = curveLevel(curve, position);
+        return level === null ? null : { level, color };
+      }),
+    );
+  };
+  return <DitherCanvas colors={colors} draw={draw} />;
 }
 
 function niceScale(
@@ -198,7 +226,7 @@ function valueToY(value: number, max: number) {
   return max === 0 ? VIEW_HEIGHT : VIEW_HEIGHT - (value / max) * (VIEW_HEIGHT - PLOT_TOP);
 }
 
-function buildChart(
+export function buildChart(
   periods: readonly string[],
   byPeriod: ReadonlyMap<string, DailyTotals | HourlyTotals>,
   metric: UsageChartMetric,
@@ -209,26 +237,22 @@ function buildChart(
   // Labels show whole tokens or whole cents, so finer steps would repeat a label.
   const scale = chartScale(columns, loadingProviders, metric === "tokens" ? 1 : 0.01);
   const stepX = periods.length < 2 ? 0 : VIEW_WIDTH / (periods.length - 1);
-  const paths = providers.map((provider) => {
+  const series = providers.map((provider): UsageSeries => {
     const slot = PROVIDER_ORDER.indexOf(provider);
-    const line = curvePath(
-      smoothCurve(
+    return {
+      provider,
+      loading: loadingProviders.has(provider),
+      total: columns.reduce((sum, column) => sum + (column.bands[slot]?.value ?? 0), 0),
+      curve: smoothCurve(
         columns.map((column, periodIndex) => ({
           x: periodIndex * stepX,
           y: valueToY(column.bands[slot]?.value ?? 0, scale.max),
         })),
       ),
-    );
-    return {
-      provider,
-      loading: loadingProviders.has(provider),
-      total: columns.reduce((sum, column) => sum + (column.bands[slot]?.value ?? 0), 0),
-      line,
-      area: areaPath(line),
     };
   });
 
-  return { columns, scale, stepX, paths: paths.toSorted((a, b) => b.total - a.total) };
+  return { columns, scale, stepX, series: series.toSorted((a, b) => b.total - a.total) };
 }
 
 function UsageChartTooltip({
@@ -300,6 +324,7 @@ function UsageChartPlot({
   loadingProviders,
   format,
   formatTooltipPeriod,
+  areas,
   children,
 }: {
   readonly periods: readonly string[];
@@ -309,6 +334,7 @@ function UsageChartPlot({
   readonly loadingProviders: ReadonlySet<UsageProviderKind>;
   readonly format: (value: number) => string;
   readonly formatTooltipPeriod: (period: string) => string;
+  readonly areas: React.ReactNode;
   readonly children: React.ReactNode;
 }) {
   // The pointer's x as a fraction of the plot, so a period change re-derives the hovered bucket.
@@ -389,19 +415,15 @@ function UsageChartPlot({
         aria-hidden
       >
         {children}
-        {hoverIndex === null ? null : (
-          <line
-            x1={hoverIndex * stepX}
-            x2={hoverIndex * stepX}
-            y1={PLOT_TOP}
-            y2={VIEW_HEIGHT}
-            stroke="currentColor"
-            strokeWidth={1}
-            className="text-muted-foreground"
-            vectorEffect="non-scaling-stroke"
-          />
-        )}
       </svg>
+      {areas}
+      {hoverIndex === null ? null : (
+        <span
+          aria-hidden
+          className="absolute inset-y-0 w-px -translate-x-1/2 bg-muted-foreground"
+          style={{ left: `${((hoverIndex * stepX) / VIEW_WIDTH) * 100}%` }}
+        />
+      )}
 
       {hoverIndex === null || hoveredPeriod === undefined ? null : (
         <UsageChartTooltip
@@ -438,7 +460,7 @@ export function UsageProviderChart({
   const byPeriod = new Map(
     totals.map((entry) => ["hourStart" in entry ? entry.hourStart : entry.day, entry]),
   );
-  const { columns, scale, paths, stepX } = buildChart(
+  const { columns, scale, series, stepX } = buildChart(
     periods,
     byPeriod,
     metric,
@@ -447,8 +469,6 @@ export function UsageProviderChart({
   );
 
   const toY = (value: number) => valueToY(value, scale.max);
-  const seriesClassName = (loading: boolean) =>
-    cn("transition-opacity", loading && "opacity-40 delay-150");
   const format = (value: number) =>
     metric === "tokens" ? formatTokens(value, locale) : formatUsd(value, locale);
   const formatPeriod = (period: string) =>
@@ -485,6 +505,7 @@ export function UsageProviderChart({
           loadingProviders={loadingProviders}
           format={format}
           formatTooltipPeriod={formatTooltipPeriod}
+          areas={<UsageAreas series={series} />}
         >
           {scale.ticks.map((tick) => {
             const y = toY(tick);
@@ -502,27 +523,6 @@ export function UsageProviderChart({
               />
             );
           })}
-
-          {paths.map(({ provider, loading, area }) => (
-            <path
-              key={provider}
-              d={area}
-              className={seriesClassName(loading)}
-              fill={PROVIDER_PRESENTATION[provider].color}
-              fillOpacity={0.12}
-            />
-          ))}
-          {paths.map(({ provider, loading, line }) => (
-            <path
-              key={provider}
-              d={line}
-              className={seriesClassName(loading)}
-              fill="none"
-              stroke={PROVIDER_PRESENTATION[provider].color}
-              strokeWidth={2}
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
         </UsageChartPlot>
       </div>
 

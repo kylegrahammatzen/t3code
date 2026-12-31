@@ -2,7 +2,7 @@ import { DeviceHostUpdates } from "./DeviceHostUpdates";
 import type { DevicePlatform, DeviceSummary } from "@t3tools/contracts/device";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { groupDevices } from "@t3tools/client-runtime/state/device";
-import { ArrowUpRight, CircleAlert, Play, Smartphone, Square, X } from "lucide-react";
+import { ArrowUpRight, CircleAlert, PlayIcon, Smartphone, SquareIcon, X } from "lucide-react";
 import { useAtomMount } from "@effect/atom-react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { type ReactNode, useState } from "react";
@@ -442,7 +442,7 @@ export function DevicePanel(props: {
                                       />
                                     }
                                   >
-                                    {isStopping(device) ? <Spinner size="xs" /> : <Square />}
+                                    {isStopping(device) ? <Spinner size="xs" /> : <SquareIcon />}
                                   </TooltipTrigger>
                                   <TooltipPopup>
                                     {gt({ context: "verb, powers off a running device" })`Stop`}
@@ -465,7 +465,7 @@ export function DevicePanel(props: {
                                 ) : device.booted ? (
                                   <ArrowUpRight />
                                 ) : (
-                                  <Play />
+                                  <PlayIcon />
                                 )}
                                 {device.booted
                                   ? gt({ context: "verb, opens a running device" })`Open`

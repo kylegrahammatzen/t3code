@@ -44,6 +44,8 @@ import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { DitherFill } from "../dither/DitherCanvas";
+import { chartedLimitWindow, LimitForecastChart } from "../dither/LimitForecastChart";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
 import {
   collectExternalUsageLinks,
@@ -470,7 +472,9 @@ function SegmentTriggers({
             className="absolute inset-y-0 left-0 overflow-hidden rounded-md"
             style={{ width: `${displayed}%` }}
           >
-            <div className="absolute inset-0 opacity-35" style={{ backgroundColor: color }} />
+            <div className="absolute inset-0 opacity-45">
+              <DitherFill color={color} />
+            </div>
             {showUsed && showRefillHatch && displayed > 0 ? (
               <div
                 aria-hidden
@@ -692,10 +696,12 @@ function PoolWindowCard({
   now,
   label,
   description,
+  charted,
 }: {
   readonly pool: LimitPoolWindow;
   readonly color: string;
   readonly now: number;
+  readonly charted: boolean;
   readonly label?: string | null | undefined;
   readonly description?: string | undefined;
 }) {
@@ -735,6 +741,11 @@ function PoolWindowCard({
         ) : null}
       </div>
       <PoolBar pool={pool} color={color} now={now} />
+      {charted ? (
+        <div className="min-w-0 md:col-span-2">
+          <LimitForecastChart pool={pool} color={color} now={now} />
+        </div>
+      ) : null}
       {description ? (
         <p className="text-xs text-muted-foreground md:col-span-2">{description}</p>
       ) : null}
@@ -812,6 +823,7 @@ function PoolSection({
   const color = barColor(pool.driver);
   const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
   const windows = displayLimitWindows(pool);
+  const charted = chartedLimitWindow(windows);
   const m = useMessages();
   return (
     <section className="flex flex-col gap-3">
@@ -839,6 +851,7 @@ function PoolSection({
             pool={window}
             color={color}
             now={now}
+            charted={window === charted}
             label={details?.label}
             description={details?.description}
           />

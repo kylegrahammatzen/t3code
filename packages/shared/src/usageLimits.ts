@@ -786,6 +786,15 @@ function planCapacity(account: LimitAccount, kind: ServerProviderUsageWindow["ki
   return undefined;
 }
 
+/** How much each member counts toward its pool. One unknown plan makes every member count once. */
+export function poolWeights(
+  members: readonly LimitPoolMember[],
+  kind: ServerProviderUsageWindow["kind"],
+): readonly number[] {
+  const capacities = members.map((member) => planCapacity(member.account, kind));
+  return capacities.every((capacity) => capacity !== undefined) ? capacities : members.map(() => 1);
+}
+
 // Codex primary/secondary ids name slots; its individual credit cap is a separate allowance.
 function poolKey(driver: ServerProvider["driver"], window: ServerProviderUsageWindow): string {
   return driver === "codex" && window.id !== "individual"
@@ -868,11 +877,7 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
     const memberByAccount = new Map(members.map((member) => [member.account.key, member]));
     const first = members[0]!.window;
     const id = members[0]!.account.driver === "codex" ? key : first.id;
-    // One unknown plan makes the pool incomparable by plan, so every member then counts once.
-    const capacities = members.map((m) => planCapacity(m.account, first.kind));
-    const weights = capacities.every((capacity) => capacity !== undefined)
-      ? capacities
-      : members.map(() => 1);
+    const weights = poolWeights(members, first.kind);
     const weightOf = new Map(members.map((m, index) => [m, weights[index]!]));
     const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
     // Sum in value order so reset order cannot change the rounded result.

@@ -21,6 +21,7 @@ import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "lucide-react";
 import { type Ref, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { dismissChatOverlaysIn } from "~/components/chat/dismissChatOverlaysIn";
+import { LoadingLines } from "~/components/LoadingLines";
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
 import { toastManager } from "~/components/ui/toast";
@@ -796,16 +797,13 @@ export default function FileBrowserPanel({
         </div>
       ) : null}
       {(!ready || pathSearch.isPending) && (
-        <div
-          role="status"
-          className={
-            entries.length > 0 && !hasNoSearchMatches
-              ? "sr-only"
-              : "px-3 py-1 text-xs text-muted-foreground"
-          }
+        <LoadingLines
+          icons
+          lines={8}
+          className={entries.length > 0 && !hasNoSearchMatches ? "sr-only" : "px-3 py-2"}
         >
           <T>Loading files…</T>
-        </div>
+        </LoadingLines>
       )}
       {hasNoSearchMatches ? (
         ready && !isPending && !pathSearch.isPending && !error && !pathSearch.error ? (
