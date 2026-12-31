@@ -34,6 +34,7 @@ import {
   staleAfterSave,
 } from "./WorkflowDefinitionEditor.logic";
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
+import { LoadingLines } from "~/components/LoadingLines";
 
 type DefinitionEditor = Editor<"file", undefined, undefined>;
 const createEditor: EditorFactory<undefined, undefined> = (editorType, options, editStateKey) =>
@@ -407,9 +408,9 @@ export default function WorkflowDefinitionEditor({
       );
     }
     return (
-      <p className="p-6 text-sm text-muted-foreground" role="status">
+      <LoadingLines lines={6} className="p-6">
         <T>Loading the workflow files…</T>
-      </p>
+      </LoadingLines>
     );
   }
   const { directory, single, files, problems, revision } = query.data;

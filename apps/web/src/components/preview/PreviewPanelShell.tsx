@@ -188,13 +188,13 @@ function PreviewPanelShellFrame(
       onMouseDown={props.onMouseDown}
       onMouseUp={props.onMouseUp}
       className={cn(
-        "relative flex h-full min-h-0 min-w-0 max-w-full flex-col self-stretch bg-background",
+        "relative flex h-full min-h-0 min-w-0 max-w-full flex-col self-stretch",
         isInline
           ? maximized
-            ? // Maximizing meets the sidebar border or window edge; omit the duplicate border.
-              "flex-1"
-            : "shrink-0 border-l border-border"
-          : "w-full",
+            ? "flex-1"
+            : // The gap to the card beside it, which the resize handle fills.
+              cn("shrink-0", open && "ps-(--workspace-card-gap)")
+          : "w-full bg-background",
         collapsible &&
           "[[data-panel-animations=true]_&]:transition-[width] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
         collapsible && open && "[[data-panel-animations=true]_&]:starting:w-0!",
@@ -223,6 +223,7 @@ function PreviewPanelShellFrame(
       <div
         className={cn(
           "h-full min-h-0 w-full",
+          isInline && "workspace-card",
           collapsible && "overflow-clip",
           collapsible && !maximized && "flex justify-end [--resizable-width:inherit]",
         )}
@@ -234,7 +235,7 @@ function PreviewPanelShellFrame(
           )}
           style={
             collapsible && !maximized
-              ? { width: `calc(var(${RESIZABLE_WIDTH_PROPERTY}) - 1px)` }
+              ? { width: `calc(var(${RESIZABLE_WIDTH_PROPERTY}) - var(--workspace-card-gap))` }
               : undefined
           }
         >

@@ -115,6 +115,8 @@
       // fixtures run under node.
       "entry": [
         "src/epubPreviewMain.tsx!",
+        // The web Vite plugin resolves interface icon imports to this module at build time.
+        "src/lib/interfaceIcons.ts!",
         "src/components/wrapped/mobileWrappedEntry.tsx!",
         "src/components/wrapped/mobileWrappedUtilsShim.ts!",
         "scripts/warm-dep-cache.ts",

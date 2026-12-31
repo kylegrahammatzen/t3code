@@ -1,11 +1,12 @@
+import { FolderSimpleIcon } from "@phosphor-icons/react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   getProjectFaviconResourceKey,
   isProjectFaviconFallbackUrl,
 } from "@t3tools/shared/projectFavicon";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
-import type { ProjectIconOverride } from "@t3tools/contracts/project";
-import { FolderCodeIcon, ListTreeIcon } from "lucide-react";
+import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts/project";
+import { FolderCodeIcon, ListTreeIcon, SquarePenIcon } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { createElement, lazy, Suspense, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
@@ -51,6 +52,24 @@ interface ProjectFaviconProps {
   readonly defer?: boolean | undefined;
 }
 
+/** A tinted folder in the project's color, the default icon. */
+function ProjectFolder({
+  color,
+  className,
+}: {
+  readonly color: ProjectIconColor;
+  readonly className?: string | undefined;
+}) {
+  return (
+    <FolderSimpleIcon
+      aria-hidden
+      weight="duotone"
+      data-slot="project-monogram"
+      className={cn("size-4 shrink-0", projectIconColorClassName(color), className)}
+    />
+  );
+}
+
 function renderExplicitProjectIcon(
   icon: ProjectIconOverride | null | undefined,
   className?: string,
@@ -62,6 +81,13 @@ function renderExplicitProjectIcon(
     return (
       <ProjectFaviconFallback className={className} icon={FolderCodeIcon} emoji={icon.emoji} />
     );
+  }
+  // "Start from scratch" shows a pencil. The server keeps the icon it saved.
+  if (icon?.kind === "lucide" && icon.name === "message-square-dashed") {
+    return <SquarePenIcon aria-hidden className={cn("size-3.5 shrink-0", className)} />;
+  }
+  if (icon?.kind === "lucide" && icon.name.startsWith("folder")) {
+    return <ProjectFolder color={icon.color} className={className} />;
   }
   if (icon?.kind === "lucide") {
     const colorClassName = projectIconColorClassName(icon.color);
@@ -231,10 +257,7 @@ function ProjectFaviconFallback({
   readonly projectName?: string | undefined;
 }) {
   if (projectName && projectName.trim().length > 0) {
-    const identity = deriveProjectIdentity(projectName);
-    return (
-      <ProjectMonogram text={identity.monogram} color={identity.color} className={className} />
-    );
+    return <ProjectFolder color={deriveProjectIdentity(projectName).color} className={className} />;
   }
 
   if (emoji) {

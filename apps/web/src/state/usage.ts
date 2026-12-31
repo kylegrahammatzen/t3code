@@ -121,6 +121,7 @@ export function useUsage(
     resolution: input.resolution,
     sinceTime: input.sinceTime,
     untilTime: input.untilTime,
+    maxStaleMs: input.maxStaleMs,
   });
   const atom = usageByWindowAtom(windowKey);
   const marked = useAtomValue(atom);

@@ -4,7 +4,13 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import "~/index.css";
 
 import { act, render, stubGlobal } from "../../test/render";
-import { SidebarFooter, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "./ui/sidebar";
+import {
+  SidebarFooter,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "./ui/sidebar";
 import { __setClientSettingsForTests } from "../hooks/useSettings";
 
 vi.mock(import("../state/server"), async (original) => {
@@ -44,14 +50,16 @@ describe("sidebar toggle shortcut", () => {
     await vi.waitFor(() => expect(wrapper.getAttribute("data-sidebar-state")).toBe("collapsed"));
   });
 
-  it("aligns the sidebar toggle icon with the sidebar icon column on Linux", async () => {
+  it("keeps the toggle equally inset from the page's top and side as the sidebar moves", async () => {
     await page.viewport(1280, 800);
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    localStorage.setItem("chat_thread_sidebar_open", "true");
     document.documentElement.classList.add("wco");
     const previousFontSize = document.documentElement.style.fontSize;
     try {
       await using screen = await render(
         <AppSidebarLayout>
+          <SidebarInset />
           <div className="fixed bottom-0 left-0 w-64">
             <SidebarFooter>
               <SidebarMenu className="flex-row items-center">
@@ -66,32 +74,36 @@ describe("sidebar toggle shortcut", () => {
         </AppSidebarLayout>,
       );
 
-      const triggerIcon = screen.container.querySelector<SVGElement>(
-        '[data-sidebar="trigger"] svg',
-      )!;
       const footerIcon = screen.container.querySelector<SVGElement>('[data-testid="footer-icon"]')!;
+      const centerOf = (icon: Element) => {
+        const rect = icon.getBoundingClientRect();
+        return rect.left + rect.width / 2;
+      };
+      const workspace = screen.container.querySelector('[data-slot="workspace-page"]')!;
+      const expectCardInset = () =>
+        vi.waitFor(() => {
+          const card = workspace.getBoundingClientRect();
+          const trigger = screen.container
+            .querySelector('[data-sidebar="trigger"]')!
+            .getBoundingClientRect();
+          expect(trigger.left - card.left).toBeGreaterThan(0);
+          expect(trigger.left - card.left).toBeCloseTo(trigger.top - card.top, 1);
+        });
 
       for (const fontSize of [16, 18]) {
         document.documentElement.style.fontSize = `${fontSize}px`;
-        await vi.waitFor(() => {
-          const triggerRect = triggerIcon.getBoundingClientRect();
-          const footerRect = footerIcon.getBoundingClientRect();
-          expect(triggerRect.left + triggerRect.width / 2).toBeCloseTo(
-            footerRect.left + footerRect.width / 2,
-            1,
-          );
-        });
+        await expectCardInset();
       }
-
       document.documentElement.style.fontSize = "16px";
+      const openEdge = workspace.getBoundingClientRect().left;
+      await userEvent.click(screen.getByRole("button", { name: "Toggle main sidebar" }));
+      await vi.waitFor(() => expect(workspace.getBoundingClientRect().left).toBeLessThan(openEdge));
+      await expectCardInset();
+
       await page.viewport(375, 800);
       await vi.waitFor(() => {
-        const mobileTriggerRect = triggerIcon.getBoundingClientRect();
-        const mobileFooterRect = footerIcon.getBoundingClientRect();
-        expect(mobileTriggerRect.left + mobileTriggerRect.width / 2).toBeCloseTo(
-          mobileFooterRect.left + mobileFooterRect.width / 2,
-          1,
-        );
+        const triggerIcon = screen.container.querySelector('[data-sidebar="trigger"] svg')!;
+        expect(centerOf(triggerIcon)).toBeCloseTo(centerOf(footerIcon), 1);
       });
     } finally {
       document.documentElement.classList.remove("wco");

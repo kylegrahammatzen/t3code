@@ -502,9 +502,10 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("long lines code blocks diffs file previews")],
   },
   {
-    id: "composer-context",
-    title: msg("Composer context"),
+    id: "home-charts",
+    title: msg("Usage charts"),
     to: "/settings/appearance",
+    searchTerms: [msg("new thread page usage rate limits tokens activity heatmap")],
   },
   {
     id: "shared-panel-width",

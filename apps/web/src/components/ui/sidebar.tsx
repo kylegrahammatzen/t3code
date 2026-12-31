@@ -428,7 +428,7 @@ function Sidebar({
               : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
             variant === "floating" || variant === "inset"
               ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
-              : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
+              : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=right]:border-l",
             className,
           )}
           data-slot="sidebar-container"
@@ -779,7 +779,7 @@ function SidebarInput({ className, ...props }: Omit<InputProps, "unstyled" | "va
   );
 }
 
-function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
+function SidebarInset({ className, children, ...props }: React.ComponentProps<"main">) {
   return (
     <main
       className={cn(
@@ -789,7 +789,17 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
       )}
       data-slot="sidebar-inset"
       {...props}
-    />
+    >
+      {/* The strip above the cards, beside the native window buttons. */}
+      <div
+        aria-hidden
+        className="drag-region absolute inset-x-0 top-0 hidden h-(--workspace-card-top) md:wco:block"
+      />
+      {/* A view with panels beside it marks its row `data-workspace-cards` and lays out its own. */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-slot="workspace-page">
+        {children}
+      </div>
+    </main>
   );
 }
 

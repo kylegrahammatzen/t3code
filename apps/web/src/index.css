@@ -162,10 +162,29 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     var(--sidebar-content-inset) + 0.5rem - (var(--workspace-titlebar-control-size) - 1rem) / 2
   );
   --workspace-controls-left: calc(env(safe-area-inset-left) + var(--workspace-controls-left-inset));
-  --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
   --workspace-native-controls-inset: 0px;
+  /* Each view is a card floating on the window frame, its title row inside. The sidebar's title
+     is on the line of that row. Phones stay edge to edge. */
+  --workspace-frame: var(--sidebar);
+  --workspace-card-gap: 0.5rem;
+  --workspace-card-radius: 0.875rem;
+  --workspace-card-border: color-mix(in srgb, var(--contrast-foreground) 11%, transparent);
+  --workspace-title-gap: var(--workspace-card-gap);
+  --workspace-card-top: var(--workspace-title-gap);
+  --workspace-title-row-height: 2.75rem;
+  /* The first and last buttons of a title row are as far from the card's sides as from its top. */
+  --workspace-title-inset: calc(
+    (var(--workspace-title-row-height) - var(--workspace-titlebar-control-size)) / 2
+  );
+  /* Lines up with the icon inside the first of those buttons. */
+  --workspace-title-icon-inset: calc(
+    var(--workspace-title-inset) + (var(--workspace-titlebar-control-size) - 1rem) / 2
+  );
+  /* Where the title row ends, for overlays that open below it. */
+  --workspace-header-end: var(--workspace-topbar-height);
   --workspace-titlebar-scroll-fade-height: 1.5rem;
   --chat-content-max-width: 46rem;
+  --composer-tray-inset: 0.75rem;
   --html-preview-max-width: var(--chat-content-max-width);
   --thread-details-panel-width: 17.5rem;
   /* The prompt on phones: iOS zooms into any input under 16px on focus. */
@@ -181,6 +200,17 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --workspace-titlebar-control-size: 1.75rem;
   }
 
+  @variant md {
+    --workspace-topbar-height: calc(
+      var(--workspace-title-row-height) + 2 * var(--workspace-card-top)
+    );
+    --workspace-header-end: calc(var(--workspace-card-top) + var(--workspace-title-row-height));
+
+    @media (pointer: fine) {
+      --workspace-titlebar-control-size: 1.5rem;
+    }
+  }
+
   @variant dark {
     --appearance-contrast-target: white;
     /* Keeps the idle thumb above 3:1 (WCAG 1.4.11) on #000; 35% renders as gray 89, just under. */
@@ -191,14 +221,19 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+/* The traffic lights are centered in 52px, and the sidebar's title and the card's with them. */
+.electron-mac {
+  --workspace-title-gap: 0.25rem;
+  --workspace-title-row-height: calc(52px - 2 * var(--workspace-title-gap));
+}
+
 .wco {
+  /* The native caption has its own drag strip above both the sidebar and the page. */
+  --workspace-card-top: calc(var(--workspace-topbar-height) + var(--workspace-title-gap));
   --native-titlebar-height: env(titlebar-area-height, 0px);
   --workspace-topbar-height: max(40px, env(titlebar-area-height, 52px));
   --workspace-controls-top: env(titlebar-area-y, 0px);
   --workspace-controls-left: calc(env(titlebar-area-x, 0px) + var(--workspace-controls-left-inset));
-  --workspace-controls-right: calc(
-    100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 0.75rem
-  );
   --workspace-native-controls-inset: calc(
     100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 0.75rem
   );
@@ -1671,8 +1706,12 @@ html[data-theme-token-probe] *::after {
    roles explicit prevents the thread toolbar from falling back to the default
    dark-mode whites while preserving the same theme file across clients. */
 html[data-theme-id] [data-chat-header] {
-  background-color: var(--toolbar-background);
   color: var(--contrast-toolbar-foreground);
+
+  /* On a card, its backdrop paints the row, rounded corners included. */
+  @variant max-md {
+    background-color: var(--toolbar-background);
+  }
 }
 
 html[data-theme-id] [data-chat-header] [data-slot="button"],
@@ -2957,14 +2996,18 @@ code {
       0.75rem + var(--chat-lane-inset-start, 0px) - var(--chat-timeline-gutter, 0px)
     );
     padding-inline-end: calc(
-      0.75rem + var(--chat-lane-inset-end, 0px) - var(--chat-timeline-gutter, 0px)
+      0.75rem + var(--chat-lane-inset-end, 0px) - var(--chat-dock-width, 0px) -
+        var(--chat-timeline-gutter, 0px)
     );
+    /* The scrollbar belongs to the chat, so it stops where the docked details start. */
+    margin-inline-end: var(--chat-dock-width, 0px);
   }
   /* Stop inheritance here, or every resize step restyles each message. A direct child that reads
      these variables, like the minimap portal, must be excluded. */
   .messages-timeline-scroll > :not([data-timeline-minimap-portal]) {
     --chat-lane-inset-start: initial;
     --chat-lane-inset-end: initial;
+    --chat-dock-width: initial;
     --chat-timeline-gutter: initial;
   }
   .chat-scroll-to-bottom,
@@ -2984,7 +3027,8 @@ code {
         3rem + var(--chat-lane-inset-start, 0px) - var(--chat-timeline-gutter, 0px)
       );
       padding-inline-end: calc(
-        3rem + var(--chat-lane-inset-end, 0px) - var(--chat-timeline-gutter, 0px)
+        3rem + var(--chat-lane-inset-end, 0px) - var(--chat-dock-width, 0px) -
+          var(--chat-timeline-gutter, 0px)
       );
     }
   }
@@ -3006,4 +3050,661 @@ code {
 
 .messages-timeline-scroll:focus-visible {
   outline: none;
+}
+
+/* A surface of the workspace, as a card on the window frame. The outline is an overlay: content
+   never paints over it, and a panel collapsed to no width leaves no line behind. */
+@utility workspace-card {
+  background-color: var(--background);
+
+  @variant md {
+    position: relative;
+    overflow: clip;
+    border-radius: var(--workspace-card-radius);
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      border: 1px solid var(--workspace-card-border);
+      border-radius: inherit;
+      pointer-events: none;
+    }
+  }
+}
+
+@property --workspace-toolbar-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes workspace-toolbar-fade {
+  to {
+    --workspace-toolbar-fade: 1.5rem;
+  }
+}
+
+@variant md {
+  [data-slot="sidebar-inset"] {
+    padding: var(--workspace-card-top) var(--workspace-card-gap) var(--workspace-card-gap);
+    background-color: var(--workspace-frame);
+  }
+
+  /* The toggle follows the sidebar on screen, but not in the document. */
+  [data-slot="sidebar-wrapper"] > [data-slot="sidebar"] {
+    order: -2;
+  }
+
+  /* The sidebar keeps the card's gap itself, also when collapsed, so sliding never jumps. */
+  [data-slot="sidebar"] ~ [data-slot="sidebar-inset"] {
+    padding-inline-start: 0;
+  }
+  [data-slot="sidebar-gap"] {
+    min-width: var(--workspace-card-gap);
+  }
+
+  [data-sidebar-control],
+  [data-slot="sidebar-inset"] {
+    --workspace-topbar-height: var(--workspace-title-row-height);
+    --workspace-controls-top: var(--workspace-card-top);
+    --workspace-native-controls-inset: var(--workspace-title-inset);
+    --workspace-title-start: var(--workspace-title-inset);
+    --workspace-titlebar-content-left: calc(
+      var(--workspace-title-start) + var(--workspace-titlebar-control-size) +
+        var(--workspace-titlebar-control-gap)
+    );
+  }
+  /* With the sidebar gone, the window's own buttons come first on macOS. */
+  .electron-mac
+    :is(
+      [data-sidebar-state="collapsed"]:not([data-sidebar-drag-state="expanded"]),
+      [data-sidebar-drag-state="collapsed"]
+    )
+    > :is([data-sidebar-control], [data-slot="sidebar-inset"]) {
+    --workspace-title-start: calc(
+      var(--workspace-controls-left) - var(--workspace-controls-left-inset) +
+        var(--workspace-title-inset)
+    );
+  }
+
+  /* Panels move like a macOS sheet: quick off the mark, then a long, soft stop. */
+  [data-panel-animations="true"]
+    :is(
+      [data-slot="sidebar-gap"],
+      [data-slot="sidebar-container"],
+      [data-chat-header],
+      [data-preview-panel-mode="inline"]
+    ) {
+    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  /* Only macOS has window buttons to make room for as the sidebar closes. */
+  [data-panel-animations="true"]:not([data-sidebar-drag-state]) > [data-sidebar-control] {
+    transition: left var(--panel-animation-duration) cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  [data-slot="workspace-page"]:not(:has(> [data-workspace-cards])) {
+    @apply workspace-card;
+  }
+
+  /* The search toolbar of a page is on the line of the sidebar's Search, which is centered 1.5rem
+     below the sidebar's title row. Half of the toolbar takes 1rem and its border. */
+  [data-workspace-toolbar-page] {
+    --workspace-toolbar-top: calc(var(--workspace-title-gap) + 0.5rem - 1px);
+    --workspace-titlebar-scroll-fade-height: var(--workspace-toolbar-fade);
+
+    & > :first-child {
+      padding-top: var(--workspace-toolbar-top);
+    }
+    /* The fade would dim the toolbar at rest, so it grows as the page scrolls. */
+    @supports (animation-timeline: scroll()) {
+      animation: workspace-toolbar-fade linear both;
+      animation-timeline: scroll(self);
+      animation-range: 0 1.5rem;
+    }
+  }
+
+  /* Docked details are level with the chat's card, their first heading on the line of its title. */
+  [data-chat-column] {
+    --thread-details-top: calc(-1 * var(--chat-header-height));
+    --thread-details-heading-height: var(--chat-header-height);
+    /* Where the chat's title row ends. */
+    --chat-title-end: calc(var(--chat-dock-width) + var(--workspace-title-inset));
+  }
+  /* Only the outer section gets a card. The rows inside it share the same surface. */
+  [data-thread-details-panel="inline"] .thread-details-section {
+    @apply workspace-card;
+    padding: 0 0.25rem 0.25rem;
+    margin-bottom: var(--workspace-card-gap);
+  }
+  /* Details return once a closing panel has slid away. */
+  [data-panel-animations="true"] [data-thread-details-panel="inline"] {
+    transition: opacity 160ms ease-out;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  /* The chat's card lies behind its title row and messages, and ends where docked details start. */
+  [data-chat-card] {
+    &::before {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--chat-header-height)) var(--chat-dock-width, 0px) 0 0;
+      z-index: -1;
+      border: 1px solid var(--workspace-card-border);
+      border-radius: var(--workspace-card-radius);
+      background: linear-gradient(
+          var(--toolbar-background) var(--chat-header-height),
+          transparent 0
+        )
+        var(--background);
+    }
+
+    & .messages-timeline-scroll {
+      border-end-start-radius: var(--workspace-card-radius);
+      border-end-end-radius: var(--workspace-card-radius);
+    }
+  }
+}
+
+/* A long tab name runs under the close button (24px: the gap and the button) and fades out once it shows. */
+@utility tab-title-fade {
+  flex-shrink: 0;
+  width: calc(100% + 24px);
+  overflow: hidden;
+  text-align: left;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, black calc(100% - 14px), transparent);
+
+  [data-active-tab="true"] &,
+  [data-active-tab]:hover &,
+  [data-active-tab]:has([data-tab-close]:focus-visible) & {
+    mask-image: linear-gradient(to right, black calc(100% - 26px), transparent calc(100% - 16px));
+  }
+
+  @media (pointer: coarse) {
+    mask-image: linear-gradient(to right, black calc(100% - 26px), transparent calc(100% - 16px));
+  }
+}
+
+/* Keep the editable line between the two actions. Let long prompts grow upward. */
+@container composer-surface (min-width: 30rem) {
+  [data-simple-composer] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: end;
+    /* Same space above and below, so the line sits on the card's centre. */
+    padding: 0.3125rem 0.5rem;
+    column-gap: 0.375rem;
+
+    & [data-chat-composer-body] {
+      grid-area: 1 / 2;
+      min-width: 0;
+      padding: 0 0.25rem;
+    }
+    /* One line is exactly as tall as the buttons, with the text centred in it. */
+    & .composer-tiptap {
+      margin-block: 0;
+      min-height: 2.25rem;
+      padding-block: calc((2.25rem - 1lh) / 2);
+    }
+    & [data-chat-composer-body] .text-placeholder {
+      padding-block: calc((2.25rem - 1lh) / 2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & [data-chat-composer-footer],
+    & [data-chat-composer-actions="right"] {
+      display: contents;
+    }
+    & [data-chat-composer-footer] > .me-2 {
+      grid-area: 1 / 1;
+      margin: 0;
+      align-self: end;
+      display: flex;
+      align-items: center;
+      height: 2.25rem;
+    }
+    & [data-composer-submit-actions] {
+      grid-area: 1 / 3;
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      min-height: 2.25rem;
+    }
+    & [data-chat-composer-footer-controls] {
+      grid-area: 2 / 1 / auto / -1;
+      margin-top: 0.125rem;
+      justify-content: end;
+      color: var(--muted-foreground);
+      & button,
+      & [role="combobox"] {
+        font-size: 0.75rem;
+        font-weight: 400;
+        height: 1.625rem;
+      }
+    }
+  }
+  /* Several lines or attachments: the text takes the full width, above the buttons. */
+  [data-simple-composer="stacked"] {
+    & [data-chat-composer-body] {
+      grid-area: 1 / 1 / auto / -1;
+      padding: 0 0.625rem 0.125rem;
+    }
+    & [data-chat-composer-footer] > .me-2 {
+      grid-area: 2 / 1;
+      /* The glyph's left edge, not its button's, lines up with the text. */
+      margin-inline-start: 0.1875rem;
+    }
+    & [data-composer-submit-actions] {
+      grid-area: 2 / 3;
+    }
+    /* "Secure key" for a pasted secret sits beside the attach button. */
+    & [data-chat-composer-footer] > button {
+      grid-area: 2 / 2;
+      place-self: center start;
+    }
+    & [data-chat-composer-footer-controls] {
+      grid-area: 3 / 1 / auto / -1;
+    }
+  }
+}
+
+/* Model, effort and permissions in the row under the card. */
+[data-chat-composer-strip-controls] {
+  color: var(--muted-foreground);
+  & button,
+  & [role="combobox"] {
+    font-size: 0.75rem;
+    font-weight: 400;
+    height: 1.625rem;
+  }
+}
+
+/* Send, Stop and their glyphs: each state fades in from slightly smaller, never popping.
+   Transitions (not keyframes) so a quick send, spin, stop sequence retargets instead of restarting. */
+.composer-primary-button {
+  transition:
+    opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    scale 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 120ms ease;
+  @starting-style {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+.composer-primary-glyph {
+  transition:
+    opacity 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    scale 140ms cubic-bezier(0.23, 1, 0.32, 1);
+  @starting-style {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-primary-button,
+  .composer-primary-glyph {
+    transition-property: opacity, background-color;
+    @starting-style {
+      scale: 1;
+    }
+  }
+}
+
+/* The row under the composer is a tray tucked under the card (rounded bottom,
+   inset sides, same outline), so it reads as one object on any background instead of a grey slab. */
+.composer-context-tray {
+  margin: -0.875rem var(--composer-tray-inset) 0;
+  padding: 1.125rem 0.5rem 0.25rem;
+  border: 1px solid var(--chat-composer-contrast-outline, rgb(0 0 0 / 8%));
+  border-top: 0;
+  border-radius: 0 0 0.875rem 0.875rem;
+  background: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--chat-composer-glass-surface, var(--card)) 55%, var(--background)) 94%,
+    transparent
+  );
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  box-shadow: 0 6px 16px -10px rgb(0 0 0 / 35%);
+
+  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    background: color-mix(
+      in srgb,
+      var(--chat-composer-glass-surface, var(--card)) 55%,
+      var(--background)
+    );
+  }
+}
+
+/* A row's button names itself, so the thread's card steps aside while it is hovered. */
+body:has([data-row-action]:hover) [data-slot="tooltip-popup"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The same under the composer, while its labels are showing. */
+body:has(.composer-context-tray:not([data-compact]) button[data-composer-context-control]:hover)
+  [data-slot="tooltip-popup"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ===== Compact chrome =====
+   J3 Code's layout for markup its own components do not own. Colors come from the theme, so it
+   looks the same in every palette. */
+
+/* Draft rows take one line, like the threads below them. */
+[data-sidebar-row^="draft:"] > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  min-height: 32px;
+  padding: 4px 32px 4px 10px;
+
+  & > div:first-child {
+    flex: 0 0 auto;
+
+    & > span:first-of-type {
+      display: none;
+    }
+    & > span:last-child {
+      position: absolute;
+      inset-inline-end: 8px;
+      top: 6px;
+    }
+  }
+  & > div:last-child {
+    flex: 1 1 0%;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Sidebar rows are 30px with 2px between them, so a hovered row never touches the open one. */
+[data-thread-item] [data-sidebar-row],
+[data-sidebar-row^="folder:"] {
+  border-radius: 8px;
+}
+[data-thread-item] [data-sidebar-row]:not([data-testid="sidebar-row-card"]):not(.flex-col) {
+  height: 30px;
+  min-height: 30px;
+}
+li:is([data-thread-item], [data-testid="sidebar-project-folder"]):has(
+    > [data-sidebar-row]:not([data-testid="sidebar-row-card"])
+  ) {
+  padding-block: 1px 0;
+}
+[data-sidebar-row^="folder:"] {
+  gap: 10px;
+  height: 30px;
+  padding-inline: 10px;
+
+  &:not([data-sidebar-row$=":more"]) > :first-child {
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+  }
+}
+/* A thread's title starts under its project's name. */
+[data-thread-item] [data-sidebar-row][data-in-folder] {
+  padding-inline-start: 36px;
+}
+[data-slot="sidebar-inner"] :is(.text-sm, input) {
+  font-size: 13px;
+}
+/* The settle button covers the time while the keyboard is on it, as it does under the pointer. */
+[data-thread-item] [data-sidebar-row] span:has(+ span > [data-row-action]:focus-visible) {
+  opacity: 0;
+}
+
+/* Right panel tabs: only the open one is filled in. */
+[data-right-panel-tab-list] {
+  align-self: stretch;
+  height: 100%;
+
+  & [data-slot="scroll-area-viewport"],
+  & [data-slot="scroll-area-viewport"] > div {
+    height: 100%;
+  }
+  & div:has(> [data-active-tab]) {
+    align-items: center;
+    gap: 4px;
+    height: 100%;
+    padding: 0 8px 0 2px;
+  }
+  & [data-active-tab] {
+    gap: 8px;
+    max-width: 200px;
+    height: var(--workspace-titlebar-control-size);
+    margin: 0;
+    padding: 0 8px 0 10px;
+    border-radius: 8px;
+    box-shadow: none;
+    font-size: 12px;
+    font-weight: 500;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease;
+
+    & button::before {
+      background: transparent;
+      box-shadow: none;
+    }
+    & > span:first-child {
+      width: 14px;
+      height: 14px;
+      opacity: 0.65;
+
+      & svg {
+        width: 14px;
+        height: 14px;
+      }
+    }
+    &:is([data-active-tab="true"], :hover) > span:first-child {
+      opacity: 1;
+    }
+  }
+  & [data-active-tab="false"] {
+    background: transparent;
+    color: var(--muted-foreground);
+
+    &:hover {
+      background: color-mix(in srgb, var(--foreground) 6%, transparent);
+      color: var(--foreground);
+    }
+  }
+  & [data-active-tab="true"] {
+    background: color-mix(in srgb, var(--foreground) 11%, transparent);
+    color: var(--foreground);
+  }
+  & [data-tab-close]:hover {
+    background: color-mix(in srgb, var(--foreground) 14%, transparent);
+  }
+}
+
+/* Browser: quiet navigation buttons, the address in a pill, the page as a small card of its own. */
+[data-preview-view] {
+  background: var(--background);
+
+  & [data-surface-subheader]:has([data-preview-url-input]) {
+    gap: 4px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    border-bottom: 0;
+    background: transparent;
+
+    & > div[role="group"] {
+      gap: 2px;
+    }
+    & [data-slot="button"] {
+      width: 26px;
+      min-width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      color: var(--muted-foreground);
+
+      &:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--foreground) 7%, transparent);
+        color: var(--foreground);
+      }
+      &:disabled {
+        opacity: 0.3;
+      }
+    }
+  }
+  & [data-browser-surface-slot] {
+    inset: 0 6px 6px;
+    width: auto;
+    height: auto;
+  }
+}
+[data-preview-viewport] {
+  border-radius: 9px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+[data-slot="input-group"]:has([data-preview-url-input]) {
+  height: 28px;
+  margin: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--foreground) 5%, var(--background));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent);
+  transition: box-shadow 150ms ease;
+
+  &:hover {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 15%, transparent);
+  }
+  &:has([data-preview-url-input]:focus) {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--ring) 60%, transparent),
+      0 0 0 3px color-mix(in srgb, var(--ring) 14%, transparent);
+  }
+}
+[data-preview-url-input] {
+  padding-inline: 12px;
+  font-size: 12.5px;
+
+  &:not(:focus) {
+    color: var(--muted-foreground);
+  }
+}
+
+/* Menus and command lists: the selected row is easy to see, and no text shows through. */
+[data-slot="command-item"][data-active] {
+  background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+}
+:is(
+  [data-slot="popover-popup"],
+  [data-slot="menu-popup"],
+  [data-slot="select-popup"],
+  [data-slot="combobox-popup"],
+  [data-slot="tooltip-popup"],
+  [data-slot="preview-card-popup"]
+) {
+  --glass-opacity: 98%;
+}
+
+/* Conversation text, a step smaller than the interface's own. */
+.chat-markdown,
+[data-user-message-bubble] {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+/* Messages fade out before the composer, or they would show through the row under it. */
+[data-chat-canvas] .messages-timeline-scroll {
+  --chat-composer-edge: calc(100% - var(--chat-composer-overlay-height, 98px));
+  --chat-fade:
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgb(0 0 0 / 10%) 10%,
+      rgb(0 0 0 / 30%) 24%,
+      rgb(0 0 0 / 58%) 42%,
+      rgb(0 0 0 / 82%) 62%,
+      rgb(0 0 0 / 96%) 82%,
+      black 100%
+    ),
+    linear-gradient(
+      to bottom,
+      black calc(var(--chat-composer-edge) - 32px),
+      transparent calc(var(--chat-composer-edge) + 8px)
+    ),
+    linear-gradient(black, black);
+  -webkit-mask-image: var(--chat-fade);
+  mask-image: var(--chat-fade);
+  mask-position: top, bottom, right;
+  mask-repeat: no-repeat;
+}
+[data-chat-canvas]:has([data-chat-composer-overlay])
+  .messages-timeline-scroll:not(.topbar-scroll-fade) {
+  mask-size:
+    100% 0,
+    100% 100%,
+    var(--app-scrollbar-width) 100%;
+}
+[data-scroll-to-end] {
+  border-color: color-mix(in srgb, var(--foreground) 10%, transparent);
+  background: var(--popover);
+
+  &::before {
+    display: none;
+  }
+}
+
+/* Floating details are one card: the popup draws nothing around it. */
+[data-slot="popover-popup"]:has([data-thread-details-panel="popover"]) {
+  border: 0;
+  box-shadow: none;
+
+  &::before {
+    display: none;
+  }
+  & [data-slot="popover-viewport"] {
+    overflow: visible;
+  }
+  & [data-thread-details-card] {
+    border-color: color-mix(in srgb, var(--foreground) 10%, transparent);
+    border-radius: 12px;
+    box-shadow: 0 10px 28px -8px rgb(0 0 0 / 45%);
+  }
+  & [data-thread-details-unit] > section {
+    margin: 0;
+    padding: 4px;
+  }
+}
+[data-side-chat-pane] > .border-b {
+  border-color: transparent;
+}
+/* Terminal text stays off the edge, and in the drawer lines up with the title above it. */
+[data-terminal-owner] > .w-full > .flex > .min-w-0:first-child {
+  padding: 6px 0 0 10px;
+}
+[data-terminal-owner="drawer"] > .w-full > .flex > .min-w-0:first-child {
+  padding: 2px 0 8px 14px;
+}
+
+/* Thin scrollbars. */
+:root {
+  --app-scrollbar-width: 10px;
+  --app-scrollbar-thumb: color-mix(in srgb, var(--foreground) 17%, transparent);
+  --app-scrollbar-thumb-hover: color-mix(in srgb, var(--foreground) 30%, transparent);
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 5px;
+  background-clip: padding-box;
 }

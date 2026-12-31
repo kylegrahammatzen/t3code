@@ -54,6 +54,10 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
+// The title starts at the sidebar's icon column, past any window buttons.
+const TITLE_START_CLASS =
+  "ml-[calc(var(--workspace-controls-left)+(var(--workspace-titlebar-control-size)-1rem)/2)]";
+
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   isElectron,
 }: {
@@ -75,6 +79,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
     <div
       className={cn(
         "relative flex h-[var(--workspace-topbar-height)] shrink-0 flex-row items-center gap-2 pr-3",
+        "md:wco:h-[calc(var(--workspace-header-end)+var(--workspace-title-gap))] md:wco:pt-(--workspace-topbar-height)",
         isElectron && "drag-region",
       )}
     >
@@ -127,7 +132,7 @@ export function SidebarBrandWidthProbe({
       className="pointer-events-none invisible fixed top-0 left-0 flex w-max border-r border-transparent pr-3"
       ref={observeWidth}
     >
-      <div className="ml-[var(--workspace-titlebar-content-left)] flex gap-1">
+      <div className={cn(TITLE_START_CLASS, "flex gap-1")}>
         <SidebarBrandMark onBackdrop={false} />
         {isElectron ? <div className="w-[calc(2*var(--workspace-titlebar-control-size))]" /> : null}
       </div>
@@ -157,7 +162,7 @@ function HistoryNavigationButton({
         <Button
           aria-label={label}
           className={cn(
-            "[-webkit-app-region:no-drag]",
+            "size-(--workspace-titlebar-control-size)! [-webkit-app-region:no-drag]",
             onBackdrop && "relative top-auto translate-y-0",
           )}
           disabled={!enabled}
@@ -186,7 +191,8 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
     <Link
       aria-label={gt`T3 Code home`}
       className={cn(
-        "relative z-10 ml-[var(--workspace-titlebar-content-left)] hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
+        "relative z-10 hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
+        TITLE_START_CLASS,
         onBackdrop ? "text-white" : "text-foreground",
       )}
       onClick={(event) => {

@@ -54,3 +54,14 @@ export const BACKGROUND_WORK_TOOLTIP = {
   sideOffset: 4,
   collisionAvoidance: { align: "shift", fallbackAxisSide: "none" },
 } as const;
+
+/** The Context row, as tall as the panel's other rows. */
+export const THREAD_DETAILS_PANEL_GAUGE_ROW_CLASS =
+  "flex h-8 gap-2.5 border border-transparent text-[13px]";
+
+/** An expanded row's details, across the full width from icon to chevron. */
+export const THREAD_DETAILS_PANEL_NESTED_CLASS = "mx-px flex flex-wrap gap-x-3 gap-y-1 px-1 pt-0.5";
+
+/** Label and value, then a thin bar under them. */
+export const THREAD_DETAILS_PANEL_NESTED_ROW_CLASS =
+  "grid basis-full grid-cols-[minmax(0,1fr)_auto] items-center gap-y-1.5 rounded-md px-1.5 py-1.5 text-foreground/80 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";

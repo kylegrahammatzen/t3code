@@ -46,6 +46,7 @@ import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 import type { TurnItemSource } from "./timelineRowContext";
+import { LoadingLines } from "~/components/LoadingLines";
 import {
   fileChangeInspectorPaths,
   fileReadNotFoundText,
@@ -206,9 +207,9 @@ export function TurnItemDetailStatus(props: {
   const gt = useGT();
   if (props.pending) {
     return (
-      <div className="text-muted-foreground text-xs italic">
+      <LoadingLines className="py-1">
         <T>Loading output…</T>
-      </div>
+      </LoadingLines>
     );
   }
   if (props.unavailable) {
@@ -235,9 +236,9 @@ function ToolOutput(props: ToolOutputState) {
   return props.output ? (
     <StructuredValue value={props.output} highlightJson />
   ) : props.pending ? (
-    <div className="text-muted-foreground italic">
+    <LoadingLines className="py-1">
       <T>Loading output…</T>
-    </div>
+    </LoadingLines>
   ) : props.unavailable ? (
     <div className="text-muted-foreground italic">{gt`Output is no longer available.`}</div>
   ) : props.error ? (

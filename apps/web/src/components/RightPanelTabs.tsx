@@ -55,6 +55,7 @@ import {
   Volume2Icon,
   VolumeOffIcon,
   WorkflowIcon,
+  X,
 } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -100,7 +101,6 @@ import {
 } from "~/components/ui/menu";
 import { useBrowserDefaults } from "~/browser/browserDefaults";
 import { ScrollArea } from "~/components/ui/scroll-area";
-import { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
 import { useTheme } from "~/hooks/useTheme";
 import { useDeviceState } from "~/state/device";
@@ -112,7 +112,7 @@ import {
   useSharedPullRequestSummary,
 } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
-import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
+import { SIDEBAR_TOGGLE_INSET_CLASS } from "~/workspaceTitlebar";
 
 import { PreviewPanelShell, type PreviewPanelMode } from "./preview/PreviewPanelShell";
 import { FaviconImage } from "./preview/PreviewFaviconIcon";
@@ -144,6 +144,8 @@ export interface RightPanelTabsProps {
   widthStorageKey?: string;
   defaultWidth?: number;
   inlineSize?: PreviewPanelInlineSize;
+  /** Leads the tab row, where the panel's own size is changed. */
+  sizeControl?: ReactNode;
   layoutControls?: ReactNode;
   selectionScope?: string | null;
   surfaces: readonly RightPanelSurface[];
@@ -1134,7 +1136,7 @@ function RightPanelTab(
   const tabActivityState = sideChatState ?? subagentsTabState;
   const content = (
     <>
-      <PanelTabCloseButton label={gt`Close ${{ title }}`} onClick={() => onClose(surface)}>
+      <span className="pointer-events-none relative flex size-4 shrink-0 items-center justify-center">
         <SurfaceIcon
           surface={surface}
           previewUrl={props.previewUrl}
@@ -1150,7 +1152,7 @@ function RightPanelTab(
             aria-hidden
           />
         ) : null}
-      </PanelTabCloseButton>
+      </span>
       {audio === "none" || !audioRuntimeTabId ? null : (
         <SharedTooltipTrigger
           render={
@@ -1227,7 +1229,11 @@ function RightPanelTab(
               onClick={(event) => onActivate(surface, event.shiftKey)}
             >
               <span
-                className={cn("truncate", isPreviewFileSurface(surface) && "italic")}
+                className={cn(
+                  // Centered on its capitals, as the icons beside it are on their glyphs.
+                  "tab-title-fade [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
+                  isPreviewFileSurface(surface) && "italic",
+                )}
                 dir={
                   sideChatTitle === null && surface.kind !== "device"
                     ? "auto"
@@ -1253,6 +1259,21 @@ function RightPanelTab(
           }
         />
       )}
+      {/* The close button: always on the active tab, on hover or focus on the others. */}
+      <button
+        type="button"
+        className={cn(
+          "relative z-10 ml-auto flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-muted",
+          !props.active &&
+            "opacity-0 focus-visible:opacity-100 group-hover/tab:opacity-100 pointer-coarse:opacity-100",
+        )}
+        aria-label={gt`Close ${{ title }}`}
+        data-tab-close
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={() => onClose(surface)}
+      >
+        <X className="size-3" />
+      </button>
     </>
   );
   return (
@@ -1270,8 +1291,10 @@ function RightPanelTab(
       ref={setNodeRef}
       style={{ transform: translation, transition }}
       className={cn(
-        "cursor-pointer group/tab relative isolate flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
+        "cursor-pointer group/tab relative isolate flex h-6 max-w-36 items-center gap-2 rounded-md px-1.5 text-xs",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
+        // Tabs shrink with the panel, and the active one keeps room for its close button.
+        props.active ? "min-w-24" : "min-w-16",
         props.active
           ? "bg-accent text-foreground"
           : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -1454,7 +1477,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   ] as const;
   const canAddSurface = addSurfaceActions.some((action) => action.available);
 
-  if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
+  // In an empty panel, the "Open a surface" list replaces the + button.
+  const launcherShown = props.activeSurfaceId === null;
+
+  if ((props.open === false || !canAddSurface || launcherShown) && addSurfaceMenuOpen)
+    setAddSurfaceMenuOpen(false);
 
   // The panel is open whenever this button shows, so the label resolves the binding as open.
   const addSurfaceShortcutLabel = shortcutLabelForCommand(props.keybindings, "rightPanel.new", {
@@ -1477,6 +1504,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     if (addSurfaceMenuBlocked()) return;
     event.preventDefault();
     event.stopPropagation();
+    if (launcherShown) {
+      view.document.querySelector<HTMLElement>("[data-surface-launcher-keys]")?.focus();
+      return;
+    }
     if (!event.repeat && !addSurfaceMenuOpen) {
       addSurfaceTriggerRef.current?.focus();
       setAddSurfaceMenuOpen(true);
@@ -1485,7 +1516,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   // Forwarded from a focused browser page. Focusing the trigger here would let ChatView's
   // window-focus handler see a plain button and refocus the composer, closing the menu.
   const onMenuAction = useEffectEvent((action: string) => {
-    if (action === "rightPanel.new" && !addSurfaceMenuBlocked()) setAddSurfaceMenuOpen(true);
+    if (action === "rightPanel.new" && !launcherShown && !addSurfaceMenuBlocked())
+      setAddSurfaceMenuOpen(true);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu action (forwarded from a focused browser page) for the new surface shortcut while the panel is open and can add a surface
   useEffect(() => {
@@ -1694,10 +1726,20 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       update();
     };
 
+    // When the panel narrows, the active tab stays in full view, close button included.
+    const keepActiveTabVisible = () => {
+      update();
+      const tab = list.querySelector("[data-active-tab='true']")?.getBoundingClientRect();
+      if (!tab) return;
+      const area = viewport.getBoundingClientRect();
+      if (tab.right > area.right) viewport.scrollLeft += tab.right - area.right;
+      else if (tab.left < area.left) viewport.scrollLeft -= area.left - tab.left;
+    };
+
     const content = viewport.firstElementChild;
     const stopObserving = observeResize(
       content ? [strip, viewport, content] : [strip, viewport],
-      update,
+      keepActiveTabVisible,
     );
     viewport.addEventListener("scroll", update, { passive: true });
     viewport.addEventListener("wheel", handleWheel, { passive: false });
@@ -1748,19 +1790,25 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     >
       <div
         className={cn(
-          "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
-          props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
+          "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pr-3 pl-2 md:px-(--workspace-title-inset)",
           ownsDesktopTitleBar && "drag-region",
-          ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
-          props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+          props.mode === "inline" && props.maximized && SIDEBAR_TOGGLE_INSET_CLASS,
         )}
         data-right-panel-tabbar
       >
+        {props.sizeControl ? (
+          <div
+            // Maximized, it follows the sidebar's toggle as the buttons of a title row do.
+            className={cn("flex shrink-0", props.maximized && "md:-ml-1.5")}
+            data-workspace-titlebar-controls
+          >
+            {props.sizeControl}
+          </div>
+        ) : null}
         <div ref={attachTabStrip} className="flex h-full min-w-0 flex-1 items-center gap-1">
           <ScrollArea
             radius="none"
             hideScrollbars
-            scrollFade
             className="min-w-0 flex-1"
             data-drag-region-clipped-no-drag={
               ownsDesktopTitleBar && tabScrollState.hasOverflow ? "" : undefined
@@ -1773,7 +1821,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
               clearSelection();
             }}
           >
-            <div className="flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip">
+            <div className="flex h-full w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip">
               <SortableTabList
                 key={props.selectionScope}
                 surfaces={props.surfaces}
@@ -1829,7 +1877,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                   );
                 })}
               </SortableTabList>
-              {props.open !== false && canAddSurface ? (
+              {props.open !== false && canAddSurface && !launcherShown ? (
                 <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
                   <SharedTooltipTrigger
                     render={
@@ -1971,15 +2019,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             </div>
           ) : null}
         </div>
-        {props.layoutControls}
-        {ownsDesktopTitleBar && !props.layoutControls ? (
-          <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
-        ) : null}
-        {ownsDesktopTitleBar ? (
-          <span
-            aria-hidden
-            className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
-          />
+        {props.layoutControls ? (
+          <div className="flex h-full shrink-0" data-workspace-titlebar-controls>
+            {props.layoutControls}
+          </div>
         ) : null}
       </div>
       {/* Positioned for the document panels kept behind the selected tab. */}

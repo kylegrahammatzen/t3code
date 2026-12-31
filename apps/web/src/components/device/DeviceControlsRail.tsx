@@ -12,7 +12,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Smartphone,
-  Square,
+  SquareIcon,
   Type,
   X,
   MoonIcon,
@@ -89,7 +89,7 @@ export function DeviceControlsRail(props: {
               disabled={inputDisabled}
               onClick={() => handle?.pressButton("recents")}
             >
-              <Square />
+              <SquareIcon />
             </RailButton>
             {runsHostCommands ? (
               <Menu>

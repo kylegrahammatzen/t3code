@@ -85,7 +85,8 @@ describe("PreviewPanelShell resize", () => {
 
       await vi.waitFor(() => {
         expect(host.getBoundingClientRect().width).toBe(440);
-        expect(content.getBoundingClientRect().width).toBe(439);
+        // The panel's own card, a gap away from the chat's.
+        expect(content.getBoundingClientRect().width).toBe(432);
       });
       expect(inheritedWidth()).toBe(before);
 
@@ -93,7 +94,7 @@ describe("PreviewPanelShell resize", () => {
         handle.dispatchEvent(new PointerEvent("pointerup", { ...pointer, clientX: 460 }));
       });
       await screen.rerender(panel(false));
-      expect(content.getBoundingClientRect().width).toBe(439);
+      expect(content.getBoundingClientRect().width).toBe(432);
     } finally {
       styles.remove();
       localStorage.removeItem(storageKey);
