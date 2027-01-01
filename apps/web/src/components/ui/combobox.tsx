@@ -126,7 +126,7 @@ function ComboboxSearchInput({
           aria-label={props.placeholder}
           {...props}
           className={cn(
-            "flex w-full [&_input]:h-6.5 [&_input]:pl-5 [&_input]:font-sans [&_input]:leading-6.5",
+            "flex w-full [&_input]:h-6.5 [&_input]:pl-6 [&_input]:font-sans [&_input]:leading-6.5",
             pending && "[&_input]:pr-5",
           )}
           showTrigger={false}
