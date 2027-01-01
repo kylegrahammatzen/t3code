@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { cn } from "~/lib/utils";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -195,7 +196,8 @@ function ThreadLineageRowList(props: {
         <button
           type="button"
           onClick={showMore}
-          className={`flex h-8 w-full cursor-pointer items-center rounded-lg ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS} text-sm font-medium text-muted-foreground/70 hover:bg-black/[0.055] hover:text-foreground/80 dark:hover:bg-white/[0.075]`}
+          // Inset evenly from the card's edges, with its icon still in line with the rows' icons.
+          className={`mx-1 my-0.5 flex h-7 w-[calc(100%-0.5rem)] cursor-pointer items-center rounded-md ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS} px-1.5! text-sm font-medium text-muted-foreground/70 hover:bg-black/[0.055] hover:text-foreground/80 dark:hover:bg-white/[0.075]`}
         >
           <PlusIcon aria-hidden className="size-4 shrink-0" />
           <T>
@@ -247,7 +249,7 @@ function ThreadLineageGroup<Row extends LineageRow>(props: {
   if (!props.label) return <div>{list}</div>;
   return (
     <Collapsible
-      className="not-first:mt-2"
+      className="group/agents not-first:mt-2"
       open={expanded}
       onOpenChange={(open) => {
         // Reopening starts from the first page, so closing also undoes Show more.
@@ -256,7 +258,13 @@ function ThreadLineageGroup<Row extends LineageRow>(props: {
       }}
     >
       {/* Lines the label up with the rows' titles and the chevron with their provider icons. */}
-      <div className="px-0.75">
+      <div
+        className={cn(
+          "px-0.75 transition-[padding] duration-150 motion-reduce:transition-none",
+          // A closed card ends with this label, which is shorter than a row.
+          !expanded && "group-last/agents:pb-1",
+        )}
+      >
         <CollapsibleTrigger
           render={
             <CollapsibleSectionHeader
