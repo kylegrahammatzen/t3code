@@ -1,3 +1,7 @@
+import { RegistryContext } from "@effect/atom-react";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { USAGE_CONTRACT_VERSION } from "@t3tools/contracts/usage";
+import { mergeUsage } from "@t3tools/shared/usageMerge";
 import { redirect, useLocation } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -6,7 +10,17 @@ import "~/index.css";
 
 import { render } from "../../test/render";
 import { useCommitOnBlur } from "../hooks/useCommitOnBlur";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { useUsage } from "../state/usage";
 import { AppRouteModal } from "./AppRouteModal";
+import { UsagePage } from "./usage/UsagePage";
+import { PROVIDER_ORDER, PROVIDER_PRESENTATION } from "./usage/usageProviders";
+
+vi.mock(import("../state/usage"), () => ({ useUsage: vi.fn() }));
+vi.mock(import("./usage/usagePagePreferences"), () => ({
+  readUsagePagePreferences: () => ({ metric: "limits", windowDays: 30 }),
+  saveUsagePagePreferences: vi.fn(),
+}));
 
 vi.mock("./chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
 
@@ -57,34 +71,87 @@ describe("AppRouteModal", () => {
     expect(onCommit).toHaveBeenCalledWith("Keep titles short");
   });
 
-  it("centers Usage over the whole window and sizes it to the report", async () => {
+  it("keeps Usage centered and scrolls long provider lists without moving the header", async () => {
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     await page.viewport(1280, 920);
     await using _viewport = {
       [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
     };
+    const environments = [
+      {
+        environmentId: EnvironmentId.make("local"),
+        label: "Local",
+        pinned: false,
+        isConnected: true,
+        isPending: false,
+        canReadDiagnostics: true,
+        accessRequests: [],
+        error: null,
+        summary: null,
+      },
+    ];
+    const merged = {
+      ...mergeUsage([], USAGE_CONTRACT_VERSION),
+      providers: PROVIDER_ORDER.map((provider) => ({
+        provider,
+        costUsd: 1,
+        totalTokens: 10,
+        sessions: 1,
+        records: 1,
+        costShare: 1 / PROVIDER_ORDER.length,
+        tokenShare: 1 / PROVIDER_ORDER.length,
+      })),
+      totalTokens: 10 * PROVIDER_ORDER.length,
+      costUsd: PROVIDER_ORDER.length,
+    };
+    vi.mocked(useUsage).mockImplementation((window) => ({
+      environments,
+      selectedEnvironments: environments,
+      merged,
+      shown: { environments, merged, window },
+      isPending: false,
+      isPartial: false,
+      refresh: vi.fn(),
+    }));
     await using _screen = await render(
-      <>
+      <RegistryContext.Provider value={appAtomRegistry}>
         <div data-slot="workspace-page" className="fixed inset-y-2 right-2 left-64" />
-        <AppRouteModal label="Usage" compact>
-          <div className="h-80 shrink-0">Usage</div>
-        </AppRouteModal>
-      </>,
+        <UsagePage />
+      </RegistryContext.Provider>,
       { router: "/usage" },
     );
     const popup = page.getByRole("dialog", { name: "Usage" });
     await expect.element(popup).toBeVisible();
-    const bounds = popup.element().getBoundingClientRect();
+    const dialog = popup.element();
+    const bounds = dialog.getBoundingClientRect();
     expect(bounds.left + bounds.width / 2).toBeCloseTo(window.innerWidth / 2);
     expect(bounds.top + bounds.height / 2).toBeCloseTo(window.innerHeight / 2);
     expect(bounds.width).toBeGreaterThan(1024);
     expect(bounds.width).toBeLessThanOrEqual(1088);
-    expect(bounds.height).toBeLessThan(330);
-    expect(bounds.height).toBeGreaterThan(310);
-    await page.viewport(900, 350);
-    const short = popup.element().getBoundingClientRect();
+    await popup.getByText("Cost", { exact: true }).click();
+    expect(dialog.getBoundingClientRect().height).toBeCloseTo(bounds.height);
+    await page.viewport(800, 390);
+    const short = dialog.getBoundingClientRect();
     expect(short.top).toBeGreaterThanOrEqual(24);
-    expect(short.bottom).toBeLessThanOrEqual(326);
+    expect(short.bottom).toBeLessThanOrEqual(366);
+    const header = dialog.querySelector("header")!;
+    const report = () => dialog.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
+    const headerTop = header.getBoundingClientRect().top;
+    const scroller = report();
+    const lastProvider = popup
+      .getByText(PROVIDER_PRESENTATION[PROVIDER_ORDER.at(-1)!].label, { exact: true })
+      .first()
+      .element();
+    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+    lastProvider.scrollIntoView({ block: "center" });
+    expect(scroller.scrollTop).toBeGreaterThan(0);
+    expect(lastProvider.getBoundingClientRect().bottom).toBeLessThanOrEqual(short.bottom);
+    expect(header.getBoundingClientRect().top).toBeCloseTo(headerTop);
+    await popup.getByText("Tokens", { exact: true }).first().click();
+    expect(dialog.getBoundingClientRect().height).toBeCloseTo(short.height);
+    await popup.getByText("Limits", { exact: true }).click();
+    expect(dialog.getBoundingClientRect().height).toBeCloseTo(short.height);
+    expect(report().scrollTop).toBe(0);
   });
 
   // regression: #59813. The lg inset (40px) is shorter than the Linux and macOS titlebar (52px).

@@ -544,12 +544,16 @@ export function UsagePage() {
 
   return (
     <AppRouteModal label={gt`Usage`} compact actionsRef={modalActionsRef}>
-      <div className="flex min-h-0 min-w-0 flex-auto flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="@container/usage-header flex min-h-12 shrink-0 items-center gap-1 border-b ps-5 pe-2">
           {topbarContent}
         </header>
 
-        <ScrollArea className="h-auto min-h-0 flex-auto" observeContent>
+        <ScrollArea
+          key={showingLimits ? "limits" : "overview"}
+          className="min-h-0 flex-1"
+          observeContent
+        >
           <WorkspacePageContainer width="wide" className="@container/usage py-5">
             {accessPrompts.length > 0 ? (
               <UsageAccessQuestion prompts={accessPrompts} />
