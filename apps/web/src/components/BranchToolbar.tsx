@@ -368,7 +368,13 @@ const RunContextSelector = memo(function RunContextSelector({
       </ComposerContextLabel>
       {/* At the end: the project's folder, or a worktree. */}
       {showsWorkspaceBadge ? (
-        <span className="ms-auto flex shrink-0 items-center gap-1.5 font-normal text-muted-foreground text-xs">
+        <span
+          className={cn(
+            "ms-auto flex shrink-0 items-center gap-1.5 font-normal text-muted-foreground text-xs",
+            // Without a menu, the folder lines up with the chevrons of the rows around it.
+            isLocked && "-me-0.75",
+          )}
+        >
           {WorkspaceIcon === FolderIcon ? null : <T>Worktree</T>}
           {workspaceIcon}
         </span>
