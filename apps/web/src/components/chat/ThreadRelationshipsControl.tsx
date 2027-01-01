@@ -1309,8 +1309,8 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
           title={
             // The Running group counts its own rows, so the heading counts only agents without one.
             runningCount > 0 && agentRowCount === 0
-              ? gt`Lineage ${{ runningCount }} running`
-              : gt({ context: "thread details section: parent and child agents" })`Lineage`
+              ? gt`Agents ${{ runningCount }} running`
+              : gt({ context: "thread details section: parent and child agents" })`Agents`
           }
           // A lone "Previous agents" row names itself; the heading returns for status or actions.
           showHeading={
