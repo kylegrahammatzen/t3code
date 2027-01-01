@@ -48,10 +48,13 @@ export function UsageShareBar({
               />
             }
             label={
-              <>
-                {m(segment.label)} · {format(segment.value)} ·{" "}
-                {formatPercent(segment.value / total, undefined, locale)}
-              </>
+              <span className="flex flex-col gap-0.5 tabular-nums">
+                <span>{m(segment.label)}</span>
+                <span className="flex justify-between gap-3">
+                  <span>{format(segment.value)}</span>
+                  <span>{formatPercent(segment.value / total, undefined, locale)}</span>
+                </span>
+              </span>
             }
           />
         ))}

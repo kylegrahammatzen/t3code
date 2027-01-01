@@ -3148,6 +3148,34 @@ code {
     @apply workspace-card;
   }
 
+  /* Usage takes the exact footprint of the chat, including its header. The workspace
+     is the fallback on routes without a chat and when a surface is maximized. */
+  @supports (anchor-name: --workspace) {
+    [data-slot="workspace-page"],
+    [data-chat-column-maximized-away="false"] [data-chat-card]::before {
+      anchor-name: --workspace;
+    }
+
+    [data-workspace-backdrop] {
+      visibility: hidden;
+    }
+
+    [data-app-modal="workspace"] {
+      position: fixed;
+      position-anchor: --workspace;
+      inset: anchor(top, var(--app-modal-lg-top)) anchor(right, 1.5rem) anchor(bottom, 1.5rem)
+        anchor(left, 1.5rem);
+      width: auto;
+      height: auto;
+      max-width: none;
+      max-height: none;
+      border-color: var(--workspace-card-border);
+      border-radius: var(--workspace-card-radius);
+      box-shadow: none;
+      scale: none;
+    }
+  }
+
   /* The search toolbar of a page is on the line of the sidebar's Search, which is centered 1.5rem
      below the sidebar's title row. Half of the toolbar takes 1rem and its border. */
   [data-workspace-toolbar-page] {

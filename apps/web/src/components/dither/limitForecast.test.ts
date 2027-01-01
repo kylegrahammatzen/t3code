@@ -69,11 +69,26 @@ describe("forecastLimit", () => {
     expect(forecast.readingAt(now + HOUR)?.estimated).toBe(true);
   });
 
+  it("starts a pooled chart when all accounts have a reading", () => {
+    const first = { at: now - 2 * HOUR, used: 10, resetsAt: null };
+    const pool = forecastLimit(
+      [weekly({ share: 0.5 }), weekly({ share: 0.5, samples: [first], resetsAt: null })],
+      now,
+    );
+    expect(pool.historyStart).toBe(first.at);
+    expect(pool.readingAt(first.at)).not.toBeNull();
+    expect(pool.readingAt(first.at - 1)).toBeNull();
+    expect(forecastLimit([weekly({ resetsAt: null })], now).historyStart).toBe(now);
+  });
+
   it("weighs the accounts of a pool, and makes no guess early in a window", () => {
     const pooled = forecastLimit([weekly({ share: 0.75 }), weekly({ share: 0.25, used: 80 })], now);
     expect(used(pooled, now)).toBe(50);
     const early = forecastLimit([weekly({ used: 1, resetsAt: now + 7 * DAY - HOUR })], now);
     expect(early.hasPace).toBe(false);
+    expect(early.historyStart).toBe(now - HOUR);
+    expect(early.readingAt(early.historyStart)).toEqual({ used: 0, estimated: true });
+    expect(early.readingAt(early.historyStart - 1)).toBeNull();
     expect(early.readingAt(now + HOUR)).toBeNull();
   });
 });
