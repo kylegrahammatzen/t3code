@@ -34,12 +34,16 @@ describe("sidebar list motion", () => {
         more.before(incoming);
         motion.update(true);
 
+        const exit = list.querySelector<HTMLElement>("[inert]");
+        expect(exit).not.toBeNull();
         const animations = list.getAnimations({ subtree: true });
         for (const animation of animations) animation.pause();
         for (const time of [0, 45, 75, 120, 150]) {
           for (const animation of animations) animation.currentTime = time;
           const gap = more.getBoundingClientRect().top - incoming.getBoundingClientRect().bottom;
           expect(gap).toBeCloseTo(2);
+          // Pausing on the final frame must not reveal the copy awaiting finish cleanup.
+          if (time >= 75) expect(getComputedStyle(exit!).opacity).toBe("0");
         }
       } finally {
         motion.dispose();
