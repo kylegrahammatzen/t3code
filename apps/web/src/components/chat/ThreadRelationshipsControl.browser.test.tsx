@@ -377,6 +377,12 @@ it("scrolls the agent list to the rows Show more adds", async () => {
       expect(top - list.getBoundingClientRect().top).toBeCloseTo(32, 0);
     });
   }
+  // Back at the top of a long list, nothing above it is hidden, so only the bottom fades.
+  const fade = () => getComputedStyle(list).getPropertyValue("--virtualized-scroll-fade-mask");
+  expect(fade()).toMatch(/transparent,\s*black/);
+  list.scrollTop = 0;
+  await vi.waitFor(() => expect(fade()).not.toMatch(/transparent,\s*black/));
+  expect(list.clientHeight % 32).toBe(0);
 });
 
 it("opens an idle child beside the thread, and in its place with the modifier", async () => {
