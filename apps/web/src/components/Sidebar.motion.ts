@@ -116,7 +116,8 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         opacity: position.section === "settled" ? [entryProgress, 0, 0] : [entryProgress, 0],
         transform: ["translateY(0px)", `translateY(${travel}px)`],
       },
-      motionTiming,
+      // Preserve the invisible final frame until the finish event removes the copy.
+      { ...motionTiming, fill: "forwards" },
     );
     exiting.set(clone, animation);
     animation.addEventListener(
