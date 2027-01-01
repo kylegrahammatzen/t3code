@@ -74,6 +74,7 @@ import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2ItemInspector";
 import { ThreadNameLink } from "./ThreadNameLink";
 import { SubagentNotificationLink } from "./V2LifecycleRow";
+import { useWorkEntryCopyMenu } from "./useWorkEntryCopyMenu";
 import {
   TimelineRowCtx,
   TimelineRowActivityCtx,
@@ -432,6 +433,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     ? rowRelatedThreads(workEntry.projectedItem?.item, ctx.activeThreadEnvironmentId)
     : [];
   const groupView = use(WorkGroupViewCtx);
+  const openCopyMenu = useWorkEntryCopyMenu();
   const expandedEntries =
     groupView?.state.expandedEntries ?? ctx.workGroupViewState.expandedEntries;
   const [expanded, setExpanded] = useState(() => expandedEntries.has(workEntry.id));
@@ -742,6 +744,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       data-work-entry-id={workEntry.id}
       data-v2-item-type={workEntry.projectedItem?.item.type}
       data-v2-item-visibility={workEntry.projectedItem?.visibility}
+      onContextMenu={(event) => openCopyMenu(event, workEntry, groupView?.entries)}
       onClick={
         canExpandProjectedItem
           ? (event) => {

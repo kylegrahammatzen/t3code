@@ -148,6 +148,7 @@ export interface WorkGroupViewedImage {
 export const WorkGroupViewCtx = createContext<{
   state: WorkGroupViewState;
   viewedImages: ReadonlyArray<WorkGroupViewedImage>;
+  entries: ReadonlyArray<TimelineWorkEntry>;
   onToggleEntry: () => void;
 } | null>(null);
 

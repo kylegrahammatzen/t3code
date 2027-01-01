@@ -64,11 +64,13 @@ function WorkLogLine({
   beside,
   trailing,
   wrapLabel,
+  onContextMenu,
   ...lineProps
 }: RowContent & LineProps) {
   const toggleRing = lineProps.role === "button" && focusRingClassName;
   return (
     <div
+      onContextMenu={onContextMenu}
       {...(beside ? {} : lineProps)}
       className={cn(
         "flex min-h-6 min-w-0 gap-1.5 text-sm leading-relaxed select-none [&_*]:select-none",
@@ -148,6 +150,7 @@ export function WorkLogRow({
   wrapLabel = false,
   toggle,
   children,
+  onContextMenu,
   ...rowProps
 }: RowContent & RowProps) {
   const className = useRowClassName(rowProps.onClick !== undefined, false);
@@ -157,6 +160,8 @@ export function WorkLogRow({
       <WorkLogLine
         aria-controls={toggle ? detailsId : undefined}
         {...toggle}
+        // On the line only: opened details are selectable, so they keep the regular menu.
+        onContextMenu={onContextMenu}
         icon={icon}
         label={label}
         beside={beside}
