@@ -654,6 +654,7 @@ type MessagesTimelineRowContent =
       kind: "work-toggle";
       id: string;
       createdAt: string;
+      groupedEntries: WorkLogEntry[];
       runId?: RunId | null;
       groupId: string;
       hiddenCount: number;
@@ -2786,6 +2787,7 @@ export function deriveMessagesTimelineRows(
             id: `work-toggle:${timelineEntry.id}`,
             historyEndOrdinal: visibleGroupedEntries.at(-1)?.projectedItem?.item.ordinal,
             createdAt: timelineEntry.createdAt,
+            groupedEntries: visibleGroupedEntries,
             runId: timelineEntry.entry.runId ?? null,
             groupId,
             hiddenCount: visibleGroupedEntries.length,
@@ -3658,6 +3660,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.runId === bw.runId &&
         a.groupId === bw.groupId &&
         a.hiddenCount === bw.hiddenCount &&
+        sameWorkEntries(a.groupedEntries, bw.groupedEntries) &&
         a.expanded === bw.expanded &&
         a.summary === bw.summary &&
         a.summaryKind === bw.summaryKind &&

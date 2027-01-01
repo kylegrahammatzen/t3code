@@ -3610,3 +3610,73 @@ it("fills a secret request field that holds only whitespace from a composer past
   expect(filled).toBe(true);
   expect(input.value).toBe("sk-test-dummy-value");
 });
+
+it("asks how much of a tool call to copy, and reads the parts the timeline leaves out", async () => {
+  const step = (id: string, type: string, fields: Record<string, unknown>) =>
+    work(id, {
+      label: id,
+      tone: "tool",
+      itemType: type,
+      toolLifecycleStatus: "completed",
+      ...(type === "command_execution" ? { command: fields.input } : {}),
+      projectedItem: v2Item(type, { id, updatedAt: DateTime.makeUnsafe(CREATED_AT), ...fields }),
+    });
+  const command = { id: "list", input: "ls src", outputOmitted: true };
+  const edit = { id: "edit", fileName: "src/rig.gd" };
+  const stored: Record<string, unknown> = {
+    list: { ...command, type: "command_execution", outputOmitted: undefined, output: "rig.gd\n" },
+    edit: {
+      ...edit,
+      type: "file_change",
+      status: "completed",
+      diffStr: "--- a/src/rig.gd\n+++ b/src/rig.gd\n@@ -1 +1 @@\n-old\n+new\n",
+    },
+  };
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+  onTestFinished(() => writeText.mockRestore());
+  await using screen = await renderTimeline(
+    [
+      step("list", "command_execution", command),
+      step("edit", "file_change", edit),
+      message("Done.", { role: "assistant" }, "final-message"),
+    ],
+    {
+      turnItemSource: {
+        detail: ({ itemId }) => Atom.make(AsyncResult.success({ item: stored[itemId] as never })),
+      },
+    },
+  );
+  const copyFrom = async (target: () => Element, choice: string) => {
+    writeText.mockClear();
+    await act(() =>
+      target().dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 60,
+          clientY: 60,
+        }),
+      ),
+    );
+    await page.getByText(choice, { exact: true }).click();
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+    return writeText.mock.calls[0]![0];
+  };
+  const header = () =>
+    screen.container.querySelector<HTMLElement>('[data-timeline-row-kind="work-toggle"] button')!;
+  const row = (id: string) =>
+    screen.container.querySelector(`[data-work-entry-id="${id}"] [role=button]`)!;
+
+  const everything = await copyFrom(header, "Copy all steps with output");
+  expect(everything).toMatch(/^\$ ls src\nrig\.gd\n\n[^\n]+\n--- .*rig\.gd\n[^]*-old\n\+new$/);
+
+  await click(header());
+  await vi.waitFor(() => expect(row("list")).not.toBeNull());
+  expect(await copyFrom(() => row("list"), "Copy command")).toBe("ls src");
+  expect(await copyFrom(() => row("list"), "Copy output")).toBe("rig.gd");
+  expect(await copyFrom(() => row("list"), "Copy command and output")).toBe("ls src\n\nrig.gd");
+  expect(await copyFrom(() => row("edit"), "Copy changes")).toContain("-old\n+new");
+  expect(await copyFrom(() => row("edit"), "Copy list of all steps (2)")).toMatch(
+    /^\$ ls src\n[^\n]+$/,
+  );
+});

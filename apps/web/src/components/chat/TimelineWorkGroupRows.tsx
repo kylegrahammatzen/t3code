@@ -19,7 +19,15 @@ import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import { T, useGT, useMessages, plural, part } from "gt-react";
-import { memo, use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  memo,
+  use,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEventHandler,
+  type ReactNode,
+} from "react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { workEntryDisplayIndicatesToolFailure } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
@@ -72,6 +80,7 @@ import {
 } from "./TimelineWorkEntryRow.logic";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
 import { useMcpServerIcon } from "./McpServerIconsContext";
+import { useWorkEntryCopyMenu } from "./useWorkEntryCopyMenu";
 
 export const WorkGroupSection = memo(function WorkGroupSection({
   anchorKey,
@@ -226,6 +235,7 @@ function ExpandedWorkGroupEntries({
   const groupView = {
     state: viewState,
     viewedImages,
+    entries,
     onToggleEntry: () => onToggleWorkEntry(anchorKey),
   };
   const updateScrollFades = useStableCallback(() => {
@@ -708,6 +718,7 @@ export function LiveWorkEntryTimelineRow({
   row: Extract<TimelineRow, { kind: "work-live" }>;
 }) {
   const ctx = use(TimelineRowCtx);
+  const openCopyMenu = useWorkEntryCopyMenu();
   const serverIcon = useMcpServerIcon(row.entry.toolSource?.key);
   const gt = useGT();
   const m = useMessages();
@@ -749,6 +760,7 @@ export function LiveWorkEntryTimelineRow({
       }
       aria-expanded={row.expanded}
       onClick={() => ctx.onToggleWorkGroup(row.groupId, row.id)}
+      onContextMenu={(event) => openCopyMenu(event, row.entry, row.groupedEntries)}
     >
       {thoughtLine ? (
         <WorkLogRow
@@ -818,6 +830,7 @@ export function WorkGroupToggleTimelineRow({
   row: Extract<TimelineRow, { kind: "work-toggle" }>;
 }) {
   const ctx = use(TimelineRowCtx);
+  const openCopyMenu = useWorkEntryCopyMenu();
   const serverIcon = useMcpServerIcon(row.toolSourceKey);
   return (
     <WorkGroupHeader
@@ -829,6 +842,7 @@ export function WorkGroupToggleTimelineRow({
       createdAt={row.createdAt}
       timestampFormat={ctx.timestampFormat}
       onToggle={() => ctx.onToggleWorkGroup(row.groupId, row.id)}
+      onContextMenu={(event) => openCopyMenu(event, null, row.groupedEntries)}
     />
   );
 }
@@ -842,6 +856,7 @@ function WorkGroupHeader(props: {
   createdAt: string;
   timestampFormat: TimestampFormat;
   onToggle: () => void;
+  onContextMenu: MouseEventHandler<HTMLButtonElement>;
 }) {
   const gt = useGT();
   return (
@@ -849,6 +864,7 @@ function WorkGroupHeader(props: {
       aria-label={props.failed ? gt`${{ label: props.label }}, tool call failed` : props.label}
       aria-expanded={props.expanded}
       onClick={props.onToggle}
+      onContextMenu={props.onContextMenu}
       icon={
         <ToolActivityIconView
           icon={props.toolIcon}
