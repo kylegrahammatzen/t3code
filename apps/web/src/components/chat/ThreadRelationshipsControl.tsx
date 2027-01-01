@@ -248,7 +248,10 @@ function ThreadLineageGroup<Row extends LineageRow>(props: {
   if (!props.label) return <div>{list}</div>;
   return (
     <Collapsible open={expanded} onOpenChange={props.onExpandedChange ?? setUncontrolledExpanded}>
-      <ThreadDetailsControl render={<CollapsibleTrigger />}>
+      <ThreadDetailsControl
+        render={<CollapsibleTrigger />}
+        className="scale-none! transition-shadow"
+      >
         <BotIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
         <span className={cn(THREAD_DETAILS_PANEL_LABEL_CLASS, "min-w-0 flex-1 truncate")}>
           {props.label}
@@ -649,9 +652,9 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const mergeErrorToastId = useRef<string | null>(null);
   const detachErrorToastId = useRef<string | null>(null);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
-  const [expandedPreviousKey, setExpandedPreviousKey] = useState<string | null>(null);
+  const [collapsedPreviousKey, setCollapsedPreviousKey] = useState<string | null>(null);
   const threadScopeKey = scopedThreadKey(ref);
-  const previousExpanded = expandedPreviousKey === threadScopeKey;
+  const previousExpanded = collapsedPreviousKey !== threadScopeKey;
   // Derive graphs after hooks to preserve their compiler cache.
   const providers = providersByEnvironment.get(props.environmentId);
   const derivedProviderEntries = deriveProviderInstanceEntries(providers ?? []);
@@ -1260,7 +1263,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
           headingId="thread-details-lineage-heading"
           title={
             runningCount > 0
-              ? gt`Lineage · ${{ runningCount }} running`
+              ? gt`Lineage ${{ runningCount }} running`
               : gt({ context: "thread details section: parent and child agents" })`Lineage`
           }
           // A lone "Previous agents" row names itself; the heading returns for status or actions.
@@ -1339,7 +1342,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
               {...group}
               onExpandedChange={
                 group.id === "previous"
-                  ? (expanded) => setExpandedPreviousKey(expanded ? threadScopeKey : null)
+                  ? (expanded) => setCollapsedPreviousKey(expanded ? null : threadScopeKey)
                   : undefined
               }
             >

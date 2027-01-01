@@ -293,12 +293,14 @@ it("uses Inbox motion when a running agent moves into Previous agents", async ()
   );
   await expect.poll(() => list.children.length).toBe(1);
   const toggle = screen.getByRole("button", { name: /Previous agents/ });
-  await toggle.click();
+  await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
   await expect
     .element(screen.getByRole("button", { name: new RegExp(finished.title) }))
     .toBeVisible();
   await toggle.click();
   await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
 });
 
 it("opens an idle child beside the thread, and in its place with the modifier", async () => {
@@ -318,7 +320,6 @@ it("opens an idle child beside the thread, and in its place with the modifier", 
       showSideChats
     />,
   );
-  await screen.getByRole("button", { name: /Previous agents/ }).click();
   const child = screen.getByRole("button", { name: /Idle child/ });
   await expect.element(child).toBeEnabled();
   const panelRef = scopeThreadRef(environmentId, projection.thread.id);
@@ -425,8 +426,8 @@ it("shows a queued follow-up to a linked-environment thread in that thread's one
       showSideChats
     />,
   );
-  await expect.element(screen.getByText("Lineage · 1 running")).toBeVisible();
-  // Previous agents stays collapsed, so every visible row is in the active group.
+  await expect.element(screen.getByText("Lineage 1 running")).toBeVisible();
+  // Completed attempts for the same remote thread must not duplicate the active row.
   expect(screen.getByRole("button", { name: /Remote work/ }).all()).toHaveLength(1);
 });
 
@@ -469,7 +470,6 @@ it("formats subagent tooltip previews as plain text and hides completion placeho
       showSideChats
     />,
   );
-  await screen.getByRole("button", { name: /Previous agents/ }).click();
 
   const waitForTooltip = async (title: string) => {
     let text = "";
