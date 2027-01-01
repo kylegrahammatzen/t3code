@@ -1007,11 +1007,15 @@ export function useThreadJumpHintsVisible(
 export function resolveThreadLastVisitedAt(
   serverLastVisitedAt: string | null | undefined,
   localLastVisitedAt: string | undefined,
+  viewedCompletion?: string | null,
 ): string | undefined {
-  // Server visits override local watermarks, including mark-unread rewinds; use local values only on older
-  // servers.
-  if (serverLastVisitedAt === undefined) return localLastVisitedAt;
-  return serverLastVisitedAt ?? undefined;
+  // Only older servers use the local watermark. Mark unread rewinds the server visit by 1 ms.
+  const visited = serverLastVisitedAt === undefined ? localLastVisitedAt : serverLastVisitedAt;
+  if (viewedCompletion && visited && Date.parse(viewedCompletion) - Date.parse(visited) > 1) {
+    // The open chat is already read while the server acknowledges the visit.
+    return viewedCompletion;
+  }
+  return visited ?? undefined;
 }
 
 // Suppress trailing double-click navigation; keyboard and synthetic clicks use detail 0.

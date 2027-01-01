@@ -157,7 +157,7 @@ export function SidebarSectionHeading({
   readonly onToggle: () => void;
 }) {
   return (
-    <li className="mx-0.5 mt-3 mb-0.5 list-none first:mt-0">
+    <li data-sidebar-section="heading" className="mx-0.5 mt-3 mb-0.5 list-none first:mt-0">
       <CollapsibleSectionHeader
         dense
         data-sidebar-row={`shelf:${id}`}

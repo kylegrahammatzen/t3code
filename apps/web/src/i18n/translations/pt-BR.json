@@ -5373,6 +5373,7 @@
   "63765670d612e2c0": [["count", "plural", { "one": [["count"], " agente ativo"], "other": [["count"], " agentes ativos"] }]],
   "f4863adc6ba72b82": "Script de configuração",
   "573cc24c455d486e": ["A configuração em segundo plano ainda está em execução: ", ["scriptName"], ". Mostrar o progresso."],
+  "71980bf79e333d17": ["Aguardando ", ["provider"]],
   "ff6edf13509031be": "Configurando o worktree…",
   "eb06160a98c4dd18": ["Trabalhando há ", { "t": "WorkingTimer", "i": 1 }],
   "90e4f528f3f30fc2": "Trabalhando...",

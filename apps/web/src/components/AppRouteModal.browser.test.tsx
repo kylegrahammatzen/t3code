@@ -57,7 +57,7 @@ describe("AppRouteModal", () => {
     expect(onCommit).toHaveBeenCalledWith("Keep titles short");
   });
 
-  it("keeps Usage within the chat while the details dock resizes", async () => {
+  it("centers Usage over the whole window and sizes it to the report", async () => {
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     await page.viewport(1280, 920);
     await using _viewport = {
@@ -65,32 +65,26 @@ describe("AppRouteModal", () => {
     };
     await using _screen = await render(
       <>
-        <div data-slot="workspace-page" className="fixed inset-y-2 right-2 left-64">
-          <div data-workspace-cards="">
-            <div data-chat-column-maximized-away="false">
-              <div data-chat-card="" className="absolute inset-x-0 top-11 bottom-0" />
-            </div>
-          </div>
-        </div>
-        <AppRouteModal label="Usage" placement="workspace">
-          Usage
+        <div data-slot="workspace-page" className="fixed inset-y-2 right-2 left-64" />
+        <AppRouteModal label="Usage" compact>
+          <div className="h-80 shrink-0">Usage</div>
         </AppRouteModal>
       </>,
       { router: "/usage" },
     );
-    const card = document.querySelector<HTMLElement>("[data-chat-card]")!;
-    card.style.setProperty("--chat-header-height", "44px");
     const popup = page.getByRole("dialog", { name: "Usage" });
     await expect.element(popup).toBeVisible();
-    const frame = document.querySelector('[data-slot="workspace-page"]')!.getBoundingClientRect();
-    for (const dock of [288, 0, 360]) {
-      card.style.setProperty("--chat-dock-width", `${dock}px`);
-      const bounds = popup.element().getBoundingClientRect();
-      expect(bounds.left).toBeCloseTo(frame.left);
-      expect(bounds.top).toBeCloseTo(frame.top);
-      expect(bounds.right).toBeCloseTo(frame.right - dock);
-      expect(bounds.bottom).toBeCloseTo(frame.bottom);
-    }
+    const bounds = popup.element().getBoundingClientRect();
+    expect(bounds.left + bounds.width / 2).toBeCloseTo(window.innerWidth / 2);
+    expect(bounds.top + bounds.height / 2).toBeCloseTo(window.innerHeight / 2);
+    expect(bounds.width).toBeGreaterThan(1024);
+    expect(bounds.width).toBeLessThanOrEqual(1088);
+    expect(bounds.height).toBeLessThan(330);
+    expect(bounds.height).toBeGreaterThan(310);
+    await page.viewport(900, 350);
+    const short = popup.element().getBoundingClientRect();
+    expect(short.top).toBeGreaterThanOrEqual(24);
+    expect(short.bottom).toBeLessThanOrEqual(326);
   });
 
   // regression: #59813. The lg inset (40px) is shorter than the Linux and macOS titlebar (52px).

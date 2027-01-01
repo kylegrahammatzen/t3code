@@ -5440,6 +5440,7 @@
   "63765670d612e2c0": [["count", "plural", { "one": [["count"], " agent actif"], "other": [["count"], " agents actifs"] }]],
   "f4863adc6ba72b82": "Script de configuration",
   "573cc24c455d486e": ["La configuration en arrière-plan est toujours en cours : ", ["scriptName"], ". Afficher la progression."],
+  "71980bf79e333d17": ["En attente de ", ["provider"]],
   "ff6edf13509031be": "Configuration du worktree…",
   "eb06160a98c4dd18": ["Travaille depuis ", { "t": "WorkingTimer", "i": 1 }],
   "90e4f528f3f30fc2": "Travail en cours...",

@@ -1,3 +1,4 @@
+import "~/index.css";
 import { StrictMode } from "react";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
@@ -36,6 +37,7 @@ function Card({
   threadRef,
   inline,
   fixture,
+  dockHost,
   rows = 1,
   automationRows = 0,
   serverOverflowRows = 0,
@@ -44,6 +46,7 @@ function Card({
   threadRef: ScopedThreadRef;
   inline: boolean;
   fixture: ReturnType<typeof setup>;
+  dockHost?: HTMLElement;
   /** Rows of 100px shown at full density. Compact always takes 50px. */
   rows?: number;
   /** Rows of 100px in an automations list shown at full density. */
@@ -71,6 +74,7 @@ function Card({
         <ThreadDetailsCard
           threadRef={threadRef}
           anchor={fixture.anchor}
+          dockHost={dockHost}
           handle={fixture.handle}
           contentKey={String(rows)}
         >
@@ -101,6 +105,38 @@ function Card({
     </StrictMode>
   );
 }
+
+it("keeps Environment outside the right panel until the details collapse", async () => {
+  using fixture = setup();
+  await page.viewport(1440, 900);
+  const workspace = document.createElement("div");
+  workspace.dataset.workspaceCards = "";
+  workspace.style.cssText = "position: relative; width: 1200px; height: 500px";
+  const panel = document.createElement("div");
+  panel.className = "right-0";
+  panel.dataset.previewPanelMode = "inline";
+  panel.dataset.previewPanelMaximized = "false";
+  panel.style.cssText = "position: absolute; width: 420px; top: 0; bottom: 0";
+  workspace.append(panel);
+  fixture.anchor.current.append(workspace);
+
+  const view = (inline: boolean) => (
+    <Card threadRef={threadB} inline={inline} fixture={fixture} dockHost={workspace} />
+  );
+  await using screen = await render(view(true));
+  const details = workspace.querySelector<HTMLElement>('[data-thread-details-panel="inline"]')!;
+  expect(details.parentElement).toBe(workspace);
+  const edge = workspace.getBoundingClientRect().right;
+  expect(details.getBoundingClientRect().right).toBe(edge);
+  expect(panel.getBoundingClientRect().right).toBe(details.getBoundingClientRect().left);
+  panel.style.width = "560px";
+  expect(details.getBoundingClientRect().right).toBe(edge);
+  expect(panel.getBoundingClientRect().right).toBe(details.getBoundingClientRect().left);
+
+  await screen.rerender(view(false));
+  expect(details.isConnected).toBe(false);
+  expect(panel.getBoundingClientRect().right).toBe(edge);
+});
 
 it("reopens after a normal close", async () => {
   using fixture = setup();

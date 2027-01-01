@@ -79,8 +79,8 @@ import type { MessageResolver } from "../../i18n/messages";
 
 import { useRightPanelStore } from "../../rightPanelStore";
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
-import { getDocumentActivity, subscribeDocumentActivity } from "../../lib/documentActivity";
 import { useUiStateStore } from "../../uiStateStore";
+import type { InboxSection } from "./sidebarView.logic";
 import { useThreadSelectionStore } from "../../threadSelectionStore";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { vcsEnvironment, vcsBranchRevalidation } from "../../state/vcs";
@@ -1005,8 +1005,8 @@ type SidebarThreadRowProps = {
   groupTint?: ProjectIconColor | undefined;
   layout: SidebarRowLayout;
   navigationParent?: string | undefined;
-  /** Read by the list motion, which fades a row that moves into or out of Working. */
-  section?: SidebarSection | undefined;
+  /** Visual section for motion. Drag and drop still treats inbox rows as active. */
+  section?: SidebarSection | InboxSection | undefined;
   variantAction: SidebarSweepAction;
   settlementSupported: boolean;
   snoozeSupported: boolean;
@@ -1025,6 +1025,7 @@ type SidebarThreadRowProps = {
   // Unlike isActive, never true for the ancestor standing in for an open
   // subagent: drafts and PR clicks care about which composer is on screen.
   isRouteThread: boolean;
+  isBeingRead?: boolean;
   // Read at click time; a prop would re-render every row on entering or leaving a thread route.
   readOpensPullRequestsInRightPanel: () => boolean;
   jumpLabel: string | null;
@@ -1185,7 +1186,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   };
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
-  const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
+  const lastVisitedAt = resolveThreadLastVisitedAt(
+    thread.lastVisitedAt,
+    localLastVisitedAt,
+    props.isBeingRead ? thread.latestRun?.completedAt : null,
+  );
   const isSelected = useThreadSelectionStore((state) => state.selectedThreadKeys.has(threadKey));
   const openPrLink = useOpenPrLink();
   const runningTerminalIds = useThreadRunningTerminalIds({
@@ -1235,20 +1240,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ? resolveThreadCurrentPullRequestLink(thread.pullRequests)
     : null;
 
-  // A run that ends under the reader's eyes is already read, so Done never flashes there.
-  const completedAt = thread.latestRun?.completedAt;
-  const viewed = useSyncExternalStore(
-    subscribeDocumentActivity,
-    () => props.isRouteThread && getDocumentActivity().visible && getDocumentActivity().focused,
-  );
-  const readNow =
-    viewed &&
-    lastVisitedAt !== undefined &&
-    completedAt != null &&
-    Date.parse(completedAt) > Date.parse(lastVisitedAt);
   const { isUnread, status, isWoke, topStatus } = resolveSidebarThreadStatus(
     thread,
-    readNow ? completedAt : lastVisitedAt,
+    lastVisitedAt,
     props.wokeAt,
     gt,
   );
@@ -2133,6 +2127,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : null}
         <ThreadHoverCardTrigger
           card={detailsTooltip}
+          allowStationaryHover
           disabled={isRenaming || snoozeMenuOpen || sortable?.isDragging || props.preview}
           render={
             <div
@@ -2405,6 +2400,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     >
       <ThreadHoverCardTrigger
         card={detailsTooltip}
+        allowStationaryHover
         disabled={isRenaming || snoozeMenuOpen || sortable?.isDragging || props.preview}
         render={
           <div

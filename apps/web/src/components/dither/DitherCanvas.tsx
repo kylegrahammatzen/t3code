@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useTheme } from "~/hooks/useTheme";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
-import { BAR_SHADE, createDitherGrid, ditherArea, type DitherGrid } from "./ditherRaster";
+import { createDitherGrid, type DitherGrid } from "./ditherRaster";
 
 const CELL_PX = 2;
 
@@ -83,11 +83,4 @@ export function DitherCanvas({
       )}
     />
   );
-}
-
-const drawBar = (grid: DitherGrid) => ditherArea(grid, () => ({ level: 1, color: 0 }), BAR_SHADE);
-
-/** Fills its positioned parent, for progress bars. */
-export function DitherFill({ color }: { readonly color: string }) {
-  return <DitherCanvas colors={[color]} draw={drawBar} />;
 }

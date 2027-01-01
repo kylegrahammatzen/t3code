@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
+import { getDocumentActivity, subscribeDocumentActivity } from "../lib/documentActivity";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
@@ -551,15 +552,21 @@ function routeThreadOnly(
 }
 
 /** Only threads in the inbox need a section. The optional Working shelf owns its own rows. */
-function useInboxSections(threads: readonly EnvironmentThreadShell[], enabled: boolean) {
+function useInboxSections(
+  threads: readonly EnvironmentThreadShell[],
+  enabled: boolean,
+  readingThreadKey: string | null,
+) {
   const visits = useUiStateStore((store) => store.threadLastVisitedAtById);
   if (!enabled) return null;
   return groupInbox(threads, (thread): InboxSection => {
+    const key = threadShellKey(thread);
     const visited = {
       ...thread,
       lastVisitedAt: resolveThreadLastVisitedAt(
         thread.lastVisitedAt,
-        visits[threadShellKey(thread)],
+        visits[key],
+        key === readingThreadKey ? thread.latestRun?.completedAt : null,
       ),
     };
     const status = resolveThreadListRowStatus(visited);
@@ -580,6 +587,7 @@ function useSidebarThreads(input: {
   readonly threads: readonly EnvironmentThreadShell[];
   readonly delegatedUnderParent: ReadonlySet<string>;
   readonly routeRowThreadKey: string | null;
+  readonly readingThreadKey: string | null;
   readonly departingThreadKey: string | null;
   // Set in boring mode: the project groups to fold active threads into, in order.
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
@@ -653,11 +661,15 @@ function useSidebarThreads(input: {
   });
 
   const { pinnedThreads, workingThreads, snoozedThreads, settledThreads } = partition;
-  const inboxSections = useInboxSections(partition.activeThreads, folderGroups === null);
+  const inboxSections = useInboxSections(
+    partition.activeThreads,
+    folderGroups === null,
+    input.readingThreadKey,
+  );
   const activeThreads = inboxSections?.flatMap(({ threads }) => threads) ?? partition.activeThreads;
   const [collapsedSections, toggleSection] = useCollapsedSections();
-  const sectionByThread = new Map<string, string>(
-    [{ id: "pinned", threads: pinnedThreads }, ...(inboxSections ?? [])].flatMap(
+  const sectionByThread = new Map<string, InboxSection | "pinned">(
+    [{ id: "pinned" as const, threads: pinnedThreads }, ...(inboxSections ?? [])].flatMap(
       ({ id, threads }) => threads.map((thread) => [threadShellKey(thread), id] as const),
     ),
   );
@@ -1280,6 +1292,11 @@ export default function Sidebar({
     routeDraftRedirect,
   );
   const routeThreadKey = routeThreadRef ? scopedThreadKey(routeThreadRef) : null;
+  // Share one focus snapshot between the inbox headings and the row status.
+  const readingThreadKey = useSyncExternalStore(subscribeDocumentActivity, () => {
+    const activity = getDocumentActivity();
+    return activity.visible && activity.focused ? routeThreadKey : null;
+  });
   const pagePanelRef = usePagePanelRef();
   const shortcutPanelRef = routeThreadRef ?? pagePanelRef;
 
@@ -1587,6 +1604,7 @@ export default function Sidebar({
     pinnedKeys,
     activeKeys,
   } = useSidebarThreads({
+    readingThreadKey,
     projectScopeKey,
     scopedProjectKeys,
     serverConfigs,
@@ -2691,6 +2709,8 @@ export default function Sidebar({
   // Only order, section, or draft changes need layout reads and motion.
   const listMotionLayoutKey = [
     sidebarListItemsKey,
+    // A chat can change headings without changing the order of the rows.
+    inboxSections?.map(({ id, threads }) => `${id}:${threads.length}`).join(",") ?? "",
     projectFolders
       ?.map(
         (folder) =>
@@ -4195,7 +4215,7 @@ export default function Sidebar({
                           machineNameShown={machineNamesShown && otherMachines.length > 0}
                           localMachine={localMachine}
                           layout={rowLayout}
-                          section={section}
+                          section={sectionByThread.get(threadKey) ?? section}
                           navigationParent={
                             outline?.id ??
                             folderRow ??
@@ -4233,6 +4253,7 @@ export default function Sidebar({
                           isActive={routeRowThreadKey === threadKey}
                           revealRef={routeRowThreadKey === threadKey ? revealActiveRow : undefined}
                           isRouteThread={routeThreadKey === threadKey}
+                          isBeingRead={readingThreadKey === threadKey}
                           readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
                           jumpLabel={showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
                           environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}

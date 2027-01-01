@@ -20,13 +20,16 @@ function CollapsiblePanel({
   className,
   animate = true,
   ...props
-}: CollapsiblePrimitive.Panel.Props & { animate?: boolean }) {
+}: CollapsiblePrimitive.Panel.Props & { animate?: boolean | "list" }) {
   return (
     <CollapsiblePrimitive.Panel
       className={cn(
         "overflow-hidden",
         animate &&
-          "h-(--collapsible-panel-height) transition-[height] duration-200 motion-reduce:transition-none data-ending-style:h-0 data-starting-style:h-0 data-open:data-ending-style:[height:var(--collapsible-panel-height)]",
+          "h-(--collapsible-panel-height) motion-reduce:transition-none data-ending-style:h-0 data-starting-style:h-0 data-open:data-ending-style:[height:var(--collapsible-panel-height)]",
+        animate === true && "transition-[height] duration-200",
+        animate === "list" &&
+          "transition-[height,opacity] duration-150 ease-out data-starting-style:opacity-0 data-ending-style:opacity-0",
         className,
       )}
       data-slot="collapsible-panel"

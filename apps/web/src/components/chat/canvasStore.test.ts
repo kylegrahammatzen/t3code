@@ -40,6 +40,23 @@ describe("chat canvas model", () => {
     expect(resolve(1400, 800)).toBe("popover");
   });
 
+  it("keeps the full details column beside an expanded terminal without growing the chat", () => {
+    const resized = { ...measurements(1060, 144), detailsHeight: 720 };
+    const store = createChatCanvasStore();
+    store.getState().setMeasurements(resized, false);
+    store.getState().setMeasurements({ ...resized, detailsHeight: 740 }, false);
+    const model = resolveChatCanvasModel({
+      measurements: store.getState().measurements,
+      detailsCardMeasurement: null,
+      threadRef,
+      preview: null,
+      detailsCardInlineOpen: true,
+    });
+    expect(model.container.height).toBe(144);
+    expect(model.detailsCardPlacement?.height).toBe(740);
+    expect(model.dockWidth).toBe("280px");
+  });
+
   it("gives a closed card the presentation it opens in beside a dragged preview", () => {
     const resolve = (detailsCardInlineOpen: boolean, fullContentHeight: number | null = 400) =>
       resolveChatCanvasModel({

@@ -358,7 +358,7 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
 }
 
 describe("sidebar render isolation", () => {
-  it("moves the selected Done chat to Running as soon as another run begins", async () => {
+  it("keeps unread completions in Done and moves the focused chat between Recent and Running", async () => {
     using stack = new DisposableStack();
     const settings = getClientSettings();
     __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
@@ -378,6 +378,18 @@ describe("sidebar render isolation", () => {
       runtime: null,
     };
     const threadRef = scopeThreadRef(finished.environmentId, finished.id);
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    const setFocused = async (active: boolean) => {
+      focus.mockReturnValue(active);
+      await act(() => {
+        window.dispatchEvent(new Event(active ? "focus" : "blur"));
+      });
+    };
+    stack.defer(() => {
+      focus.mockRestore();
+      window.dispatchEvent(new Event("focus"));
+    });
+    await setFocused(false);
     vi.mocked(useProjects).mockReturnValue([proj]);
     vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef });
     vi.mocked(useQuietThreadShells).mockReturnValue([finished]);
@@ -399,6 +411,9 @@ describe("sidebar render isolation", () => {
         .querySelector('li:not([inert]) > [data-sidebar-row^="shelf:"][aria-expanded]')
         ?.getAttribute("data-sidebar-row");
     await expect.poll(heading).toBe("shelf:done");
+    await setFocused(true);
+    // The server's visit watermark can still be behind when the reader opens a finished chat.
+    expect(heading()).toBe("shelf:read");
     // The old completion may still be present when the new runtime arrives.
     const working = {
       ...finished,
@@ -415,7 +430,11 @@ describe("sidebar render isolation", () => {
       [working, "running"],
       [{ ...working, hasPendingApprovals: true }, "needs-you"],
       [{ ...working, lastVisitedAt: working.runtime.updatedAt }, "running"],
+      // Finishing in view must skip Done even before the server acknowledges the visit.
+      [finished, "read"],
       [{ ...finished, lastVisitedAt: working.runtime.updatedAt }, "read"],
+      // Mark unread is an intentional rewind of one millisecond.
+      [{ ...finished, lastVisitedAt: "2026-01-01T00:00:59.999Z" }, "done"],
     ] as const) {
       vi.mocked(useQuietThreadShells).mockReturnValue([thread]);
       await screen.rerender(ui());
@@ -1876,6 +1895,40 @@ describe("sidebar thread group rows", () => {
 });
 
 describe("sidebar thread hover card", () => {
+  it("opens for a thread revealed under the pointer when Settled expands", async () => {
+    const activeProject = project("active");
+    vi.mocked(useProjects).mockReturnValue([activeProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      makeThreadFixture({
+        environmentId: activeProject.environmentId,
+        projectId: activeProject.id,
+        id: ThreadId.make("settled-hover"),
+        title: "Review the architecture",
+        settledOverride: "settled",
+        settledAt: "2026-01-01T00:00:00.000Z",
+      }),
+    ]);
+    await using screen = await render(
+      <SharedTooltipProvider>
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>
+      </SharedTooltipProvider>,
+    );
+    const shelf = () =>
+      screen.container.querySelector<HTMLElement>('[data-sidebar-row="shelf:settled"]');
+    await expect.poll(shelf).not.toBeNull();
+    if (shelf()!.getAttribute("aria-expanded") === "false") await act(() => shelf()!.click());
+    const row = screen.getByText("Review the architecture").first().element();
+    // The list can shift without a pointermove. Chromium sends pointerover alone.
+    await act(() => {
+      row.dispatchEvent(new PointerEvent("pointerover", { pointerType: "mouse", bubbles: true }));
+    });
+    await expect
+      .poll(() => document.querySelector('[data-slot="tooltip-popup"]')?.textContent)
+      .toContain("Review the architecture");
+  });
+
   it("lays a right-to-left machine name out right to left", async () => {
     using stack = new DisposableStack();
     const activeProject = project("active");

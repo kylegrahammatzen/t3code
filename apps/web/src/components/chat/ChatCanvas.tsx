@@ -88,6 +88,7 @@ export function ChatCanvas({
     const htmlPreviewProbe = htmlPreviewWidthProbeRef.current;
     const detailsCardProbe = detailsCardWidthProbeRef.current;
     if (!element || !probe || !htmlPreviewProbe || !detailsCardProbe) return;
+    const column = element.closest<HTMLElement>("[data-chat-column]");
     const findBar =
       detailsCardTopInset > 0 ? element.querySelector<HTMLElement>("[data-thread-find-bar]") : null;
     let disposed = false;
@@ -147,6 +148,10 @@ export function ChatCanvas({
             transition: { from: transitionWidths.from, endWidth: transitionWidths.endWidth },
           }),
           height: element.clientHeight,
+          // The terminal shortens the conversation, but the dock beside both keeps its height.
+          detailsHeight: column
+            ? Math.max(0, column.getBoundingClientRect().bottom - canvasBounds.top)
+            : element.clientHeight,
           padding: Number.parseFloat(styles.paddingLeft),
           maxChatWidth: Number.parseFloat(styles.width),
           maxHtmlPreviewWidth: Number.parseFloat(getComputedStyle(htmlPreviewProbe).width),
@@ -162,6 +167,7 @@ export function ChatCanvas({
     };
     measure();
     const observed: Element[] = [element, probe, htmlPreviewProbe, detailsCardProbe];
+    if (column) observed.push(column);
     if (findBar) observed.push(findBar);
     if (timelineElement) observed.push(timelineElement);
     const stopObserving = observeResize(observed, measure);

@@ -9,7 +9,7 @@ import {
   FolderIcon,
   FolderPlusIcon,
   ListFilterIcon,
-  SettingsIcon,
+  SlidersHorizontalIcon,
   SquarePenIcon,
 } from "lucide-react";
 import {
@@ -475,7 +475,7 @@ export function SidebarProjectScopeMenu({
                           handleProjectSettings(event, project);
                         }}
                       >
-                        <SettingsIcon className="size-3.5" />
+                        <SlidersHorizontalIcon className="size-3.5" />
                       </Button>
                     }
                   />

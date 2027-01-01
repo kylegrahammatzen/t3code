@@ -15,11 +15,11 @@ Choose **View → Restore Bundled Frontend** to switch back. The desktop menu re
 
 ## Appearance and usage
 
-- The sidebar switches between **Inbox** and **Projects**. Its toggle moves with the chat frame. The terminal, thread details, and right panel have their own controls.
+- The sidebar switches between **Inbox** and **Projects**. Its toggle moves with the chat frame. On wide layouts the right panel opens between chat and **Environment**. The terminal stays below the chat. Set **Panel animation duration** under **Settings → Appearance → Advanced** to enable transitions.
 - Graphite starts with its own palette and keeps your light, dark, or system mode. You can choose another palette under **Settings → Appearance**. The bundled frontend keeps its own palette selection.
 - The model and permissions sit below the prompt. **No project** threads omit checkout, branch, and Git changes. Open a thread in a repository to use those controls.
 - **Done** shows unread completions. A follow-up moves the chat straight to **Running**, or to T3’s **Working** section if enabled. Read, idle chats appear under **Recent**. The small ticket beside a title opens linked issues. To reorder a details card such as **Lineage**, drag from the center of its top edge.
-- **Settings → Appearance → Usage charts** controls the new-thread cards. They share the checkout row’s width. The layout shows only complete rows and leaves room for composer notices. Select a card to open **Usage**.
+- **Settings → Appearance → Usage charts** controls the new-thread cards. They share the checkout row’s width. The layout shows only complete rows and leaves room for composer notices. Select a card or the sidebar chart icon to open the **Usage** popup. Press **Escape** or select **×** to return to the chat.
 - Limit charts use reported daily or longer windows from up to two providers. The frontend records readings locally as they arrive, up to 800 per account window over 16 days. Dotted projections estimate future use from the current pace. Hover for values and dates.
 - Activity and token charts use T3 Code’s existing usage data and access permissions. They appear when there is activity and enough room below the composer. A fresh installation may have little history.
 
