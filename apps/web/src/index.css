@@ -730,46 +730,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 /* Virtualizers own their native scroll element, so they cannot use ScrollArea's
    viewport fade. Keep the scrollbar lane opaque while sharing the same fade
    contract across those lists. */
-/* Rows fade where a list continues, in place of a scrollbar that would push them out of line with
-   the section labels. A list that fits has no scroll timeline, so it never fades. */
-@property --agent-list-fade-top {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-@property --agent-list-fade-bottom {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-@keyframes agent-list-fade-top {
-  to {
-    --agent-list-fade-top: 1.5rem;
-  }
-}
-@keyframes agent-list-fade-bottom {
-  from {
-    --agent-list-fade-bottom: 1.5rem;
-  }
-}
-@utility agent-list-scroll {
-  scrollbar-width: none;
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    black var(--agent-list-fade-top),
-    black calc(100% - var(--agent-list-fade-bottom)),
-    transparent
-  );
-  animation:
-    agent-list-fade-top linear both,
-    agent-list-fade-bottom linear both;
-  animation-timeline: scroll(self);
-  animation-range:
-    0 1.5rem,
-    calc(100% - 1.5rem) 100%;
-}
-
 @utility virtualized-scroll-fade {
   -webkit-mask-image: var(--virtualized-scroll-fade-mask), linear-gradient(black, black);
   mask-image: var(--virtualized-scroll-fade-mask), linear-gradient(black, black);

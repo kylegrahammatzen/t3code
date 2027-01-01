@@ -1,10 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { cn } from "~/lib/utils";
+import { observeResize } from "~/lib/observeResize";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { createSidebarListMotion } from "../Sidebar.motion";
+import { getVirtualizedScrollFadeClassName } from "../ui/scroll-area";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { CollapsibleSectionHeader, SectionHeaderStatus } from "../ui/collapsible-section-header";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
@@ -153,6 +155,16 @@ function ThreadLineageRowList(props: {
 }) {
   const gt = useGT();
   const listRef = useRef<HTMLUListElement>(null);
+  const [fades, setFades] = useState({ top: false, bottom: false });
+  const updateFades = useStableCallback(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const top = list.scrollTop > 1;
+    const bottom = list.scrollHeight - list.clientHeight - list.scrollTop > 1;
+    setFades((previous) =>
+      previous.top === top && previous.bottom === bottom ? previous : { top, bottom },
+    );
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes DOM row changes and disposes the list's Web Animations when it unmounts
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -167,15 +179,19 @@ function ThreadLineageRowList(props: {
             (node) => node instanceof HTMLElement && !node.inert,
           ),
         )
-      )
+      ) {
         motion.update(true);
+        updateFades();
+      }
     });
     observer.observe(list, { childList: true });
+    const stopObservingSize = observeResize(list, updateFades);
     return () => {
       observer.disconnect();
+      stopObservingSize();
       motion.dispose();
     };
-  }, []);
+  }, [updateFades]);
   const showMore = () => {
     const exhausting = props.hiddenCount <= THREAD_LINEAGE_PAGE_COUNT;
     const list = listRef.current;
@@ -201,7 +217,14 @@ function ThreadLineageRowList(props: {
         ref={listRef}
         tabIndex={-1}
         aria-label={gt`Related threads`}
-        className="agent-list-scroll relative m-0 max-h-[min(21rem,45dvh)] list-none overflow-y-auto overscroll-contain p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+        onScroll={updateFades}
+        className={cn(
+          // A whole number of 2rem rows, so a resting list never ends partway through one.
+          "relative m-0 max-h-[round(down,min(20rem,45dvh),2rem)] list-none overflow-y-auto overscroll-contain p-0 outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+          getVirtualizedScrollFadeClassName(fades),
+          // Within a row's own padding, so the first and last titles stay at full strength.
+          "[--app-scrollbar-width:0px] [--fade-size:0.5rem]",
+        )}
       >
         {props.children}
       </ul>
