@@ -349,6 +349,36 @@ it("groups agents like the sidebar, with the status before the provider", async 
   await expect.element(live).toBeVisible();
 });
 
+it("scrolls the agent list to the rows Show more adds", async () => {
+  setup();
+  const projection = makeThreadProjectionFixture();
+  state.projection = {
+    ...projection,
+    subagents: Array.from({ length: 30 }, (_, index) =>
+      makeLineageAgent(projection, `Agent ${index}`, "completed"),
+    ),
+  };
+  await using screen = await render(
+    <div style={{ width: 280 }}>
+      <ThreadRelationshipsPanel
+        environmentId={environmentId}
+        threadId={projection.thread.id}
+        showLineage
+        showSideChats
+      />
+    </div>,
+  );
+  const list = screen.getByRole("list", { name: "Related threads" }).element();
+  for (const shown of [6, 18]) {
+    expect(list.children).toHaveLength(shown);
+    await screen.getByRole("button", { name: /^Show 12/ }).click();
+    await vi.waitFor(() => {
+      const top = list.children[shown]!.getBoundingClientRect().top;
+      expect(top - list.getBoundingClientRect().top).toBeCloseTo(32, 0);
+    });
+  }
+});
+
 it("opens an idle child beside the thread, and in its place with the modifier", async () => {
   setup();
   const projection = makeThreadProjectionFixture();
