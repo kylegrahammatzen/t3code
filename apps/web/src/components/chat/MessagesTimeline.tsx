@@ -1923,6 +1923,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
               getItemType={getItemType}
               renderItem={renderItem}
               estimatedItemSize={90}
+              // Keep short conversations near the input, including on tall monitors.
+              alignItemsAtEnd={!anchoredEndSpace && !anchorLastUserMessage}
               initialScrollAtEnd={!findActive && citationRequest === null && !opensAwayFromEnd}
               // Legend needs a data refresh to mount new pins without a scroll event.
               dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}`}

@@ -418,7 +418,6 @@ import {
   offersWorkspaceModes,
   resolveEffectiveEnvMode,
   resolveLocalCheckoutBranchMismatch,
-  shouldShowComposerContextStrip,
   shouldShowEnvironmentIndicator,
 } from "./BranchToolbar.logic";
 import {
@@ -2189,16 +2188,6 @@ export default function ChatView(props: ChatViewProps) {
           providerSubagentModels,
           reportedModelSelection,
         );
-  const showComposerContextStrip =
-    !embedded &&
-    shouldShowComposerContextStrip({
-      isDraftHeroState,
-      // The checkout row also holds the model and permissions.
-      persistInActiveThreads: true,
-      hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      isGitRepo,
-      showEnvironmentIndicator: showComposerEnvironmentIndicator,
-    });
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -2767,6 +2756,16 @@ export default function ChatView(props: ChatViewProps) {
     isGitRepo,
     tracksGitRepositories: worktreeRepositoryChoices.tracksGitRepositories,
   });
+  // Desktop keeps model and permissions in the tray even without a checkout.
+  // On phones they live inside the editor, so only show a tray with content.
+  const showComposerContextStrip =
+    !embedded &&
+    activeProject !== null &&
+    !showProviderSubagentBar &&
+    (!isMobileViewport ||
+      isDraftHeroState ||
+      workspaceModesOffered ||
+      showComposerEnvironmentIndicator);
   const rememberedWorktreeRepositories = useRememberedWorktreeRepositories(activeProject ?? null);
   const sendEnvMode = resolveSendEnvMode({
     requestedEnvMode: envMode,
@@ -4738,7 +4737,7 @@ export default function ChatView(props: ChatViewProps) {
                                   worktreePath={activeThread.worktreePath}
                                   isServerThread={isServerThread}
                                   showGitControls={workspaceModesOffered}
-                                  showBranchControls={isGitRepo}
+                                  showBranchControls={workspaceModesOffered && isGitRepo}
                                   {...(routeKind === "draft" && draftId ? { draftId } : {})}
                                   onEnvModeChange={onEnvModeChangeStable}
                                   startFromOrigin={startFromOrigin}

@@ -617,10 +617,6 @@ function FilledGlyphIcon({
 
 const DISC = <circle cx="12" cy="12" r="10" />;
 
-export const CircleCheckFilledIcon: Icon = (props) => (
-  <FilledGlyphIcon shape={DISC} glyph="m7.5 12 3 3 6-6" {...props} />
-);
-
 export const CircleAlertFilledIcon: Icon = (props) => (
   <FilledGlyphIcon shape={DISC} glyph="M12 7v5.5M12 16.5h.01" {...props} />
 );

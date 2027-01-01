@@ -84,7 +84,9 @@ function renderExplicitProjectIcon(
   }
   // "Start from scratch" shows a pencil. The server keeps the icon it saved.
   if (icon?.kind === "lucide" && icon.name === "message-square-dashed") {
-    return <SquarePenIcon aria-hidden className={cn("size-3.5 shrink-0", className)} />;
+    return (
+      <SquarePenIcon aria-hidden className={cn("size-3.5 shrink-0 text-icon-muted", className)} />
+    );
   }
   if (icon?.kind === "lucide" && icon.name.startsWith("folder")) {
     return <ProjectFolder color={icon.color} className={className} />;

@@ -3,6 +3,50 @@ import { render } from "../../test/render";
 import { createSidebarListMotion } from "./Sidebar.motion";
 
 describe("sidebar list motion", () => {
+  it.each(["restore", "delete"])(
+    "keeps Show more one row below the replacement during %s",
+    async (action) => {
+      await using screen = await render(null);
+      const list = document.createElement("ul");
+      list.style.cssText =
+        "position:relative; display:flex; flex-direction:column; gap:2px; margin:0";
+      const row = (section?: string) => {
+        const item = document.createElement("li");
+        item.style.height = "30px";
+        if (section) item.dataset.sidebarSection = section;
+        return item;
+      };
+      const heading = row();
+      const outgoing = row("settled");
+      const more = row();
+      list.append(row("active"), heading, outgoing, row("settled"), more);
+      screen.container.append(list);
+      const motion = createSidebarListMotion(list);
+      try {
+        motion.update(false);
+        if (action === "restore") {
+          outgoing.dataset.sidebarSection = "active";
+          heading.before(outgoing);
+        } else {
+          outgoing.remove();
+        }
+        const incoming = row("settled");
+        more.before(incoming);
+        motion.update(true);
+
+        const animations = list.getAnimations({ subtree: true });
+        for (const animation of animations) animation.pause();
+        for (const time of [0, 45, 75, 120, 150]) {
+          for (const animation of animations) animation.currentTime = time;
+          const gap = more.getBoundingClientRect().top - incoming.getBoundingClientRect().bottom;
+          expect(gap).toBeCloseTo(2);
+        }
+      } finally {
+        motion.dispose();
+      }
+    },
+  );
+
   // regression: #52953 a short list absorbed the release padding and kept it, lifting the shelves
   it("drops release padding a short list's free space absorbs", async () => {
     await using screen = await render(null);

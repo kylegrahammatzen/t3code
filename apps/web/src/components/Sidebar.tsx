@@ -437,7 +437,7 @@ const EMPTY_THREADS: readonly EnvironmentThreadShell[] = [];
 const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 
 const REVEAL_ROW_CLASS_NAME =
-  "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default";
+  "flex h-(--sidebar-thread-height) w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default";
 const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
@@ -550,14 +550,11 @@ function routeThreadOnly(
   return routeThread === undefined ? EMPTY_THREADS : [routeThread];
 }
 
-/** What needs an answer first, then what finished unread, then the rest. */
-function useInboxSections(
-  threads: readonly EnvironmentThreadShell[],
-  routeThreadKey: string | null,
-  enabled: boolean,
-) {
+/** Only threads in the inbox need a section. The optional Working shelf owns its own rows. */
+function useInboxSections(threads: readonly EnvironmentThreadShell[], enabled: boolean) {
   const visits = useUiStateStore((store) => store.threadLastVisitedAtById);
-  const sectionOf = (thread: EnvironmentThreadShell): InboxSection => {
+  if (!enabled) return null;
+  return groupInbox(threads, (thread): InboxSection => {
     const visited = {
       ...thread,
       lastVisitedAt: resolveThreadLastVisitedAt(
@@ -567,23 +564,9 @@ function useInboxSections(
     };
     const status = resolveThreadListRowStatus(visited);
     if (needsAnswer(thread) || status === "failed" || status === "request") return "needs-you";
+    // The previous completion may still be in the shell when the next run starts.
+    if (status === "preparing" || status === "working" || status === "waiting") return "running";
     return hasUnseenCompletion(visited) ? "done" : "read";
-  };
-  // Reading a finished thread keeps it in place until another one opens.
-  const [opened, setOpened] = useState<{ key: string | null; section: InboxSection | null }>({
-    key: null,
-    section: null,
-  });
-  if (enabled && opened.key !== routeThreadKey) {
-    const thread = threads.find((candidate) => threadShellKey(candidate) === routeThreadKey);
-    setOpened({ key: routeThreadKey, section: thread ? sectionOf(thread) : null });
-  }
-  if (!enabled) return null;
-  return groupInbox(threads, (thread) => {
-    const section = sectionOf(thread);
-    return section === "read" && opened.section === "done" && threadShellKey(thread) === opened.key
-      ? "done"
-      : section;
   });
 }
 
@@ -670,11 +653,7 @@ function useSidebarThreads(input: {
   });
 
   const { pinnedThreads, workingThreads, snoozedThreads, settledThreads } = partition;
-  const inboxSections = useInboxSections(
-    partition.activeThreads,
-    routeRowThreadKey,
-    folderGroups === null,
-  );
+  const inboxSections = useInboxSections(partition.activeThreads, folderGroups === null);
   const activeThreads = inboxSections?.flatMap(({ threads }) => threads) ?? partition.activeThreads;
   const [collapsedSections, toggleSection] = useCollapsedSections();
   const sectionByThread = new Map<string, string>(
@@ -721,6 +700,11 @@ function useSidebarThreads(input: {
     visibleSnoozedThreads,
     visibleWorkingThreads,
   } = shelves;
+  // A single remaining thread fits in the space of the reveal button. Increase the
+  // same scoped limit used for paging, keyboard navigation and drag projections.
+  if (settledShelfExpanded && hiddenSettledCount === 1 && settledVisibleCount < settledCount) {
+    setSettledTail({ scopeKey: projectScopeKey, count: settledCount });
+  }
   const projectFolders =
     folderGroups === null
       ? null
@@ -4551,7 +4535,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="snoozed-shelf-header"
                               marker="snoozed-header"
-                              className="mt-auto"
                               label={gt({ context: "sidebar section" })`Snoozed`}
                               count={snoozedThreads.length}
                               toggle={{
@@ -4566,10 +4549,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="settled-shelf-header"
                               marker="settled-header"
-                              className={cn(
-                                snoozedThreads.length === 0 && "mt-auto",
-                                settledCount === 0 && from === null && "invisible",
-                              )}
+                              className={cn(settledCount === 0 && from === null && "invisible")}
                               label={gt({ context: "sidebar section" })`Settled`}
                               count={settledCount}
                               dragging={from !== null}
@@ -4603,8 +4583,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     }
                     return items;
                   })()}
-                  {settledShelfExpanded && hiddenSettledCount > 0 ? (
-                    <li className="list-none">
+                  {settledShelfExpanded &&
+                  (hiddenSettledCount > 1 ||
+                    (hiddenSettledCount === 1 &&
+                      (olderSettledFailed || olderSettledShelf.loading))) ? (
+                    <li className="shrink-0 list-none pt-px">
                       <button
                         type="button"
                         data-sidebar-row="settled:more"

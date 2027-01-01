@@ -57,7 +57,12 @@ export function useOlderSettledShelf(input: {
     };
   }, [shelfKey]);
 
-  const olderOf = (environmentId: EnvironmentId) => shelf.get(environmentId)?.older ?? null;
+  // Once a page is exhausted, local rows are authoritative. Counts can lag a deletion,
+  // and an offline snapshot has no pages to reveal until the environment reconnects.
+  const olderOf = (environmentId: EnvironmentId) => {
+    const entry = shelf.get(environmentId);
+    return entry?.pages.frontier == null ? null : entry.older;
+  };
   const pagesOf = (environmentId: EnvironmentId) => shelf.get(environmentId)?.pages;
   const frontier = settledShelfFrontier([...shelf.values()]);
   const loaded = shelfScopes.filter(({ pages }) => pages > 0);

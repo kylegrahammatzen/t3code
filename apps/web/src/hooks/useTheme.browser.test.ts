@@ -12,25 +12,52 @@ class FakeMediaQueryList extends EventTarget {
 }
 
 const realMatchMedia = window.matchMedia;
+let themeModule: typeof import("./useTheme") | undefined;
 
-async function loadThemeModuleWithSystemDark(systemDark: boolean) {
+async function loadThemeModuleWithSystemDark(
+  systemDark: boolean,
+  storage: Record<string, string> = {},
+) {
   localStorage.clear();
+  for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
   document.documentElement.classList.remove("dark");
   const mq = new FakeMediaQueryList(systemDark);
   window.matchMedia = ((query: string) =>
     query === mq.media ? mq : realMatchMedia.call(window, query)) as typeof window.matchMedia;
-  vi.resetModules();
-  const theme = await import("./useTheme");
+  // Chromium caches ES modules across tests. Re-read the new storage and media
+  // state on subsequent runs, before the first subscriber attaches.
+  if (themeModule) themeModule.refreshTheme();
+  else themeModule = await import("./useTheme");
   return {
     mq,
-    theme,
+    theme: themeModule,
     [Symbol.dispose]: () => {
       window.matchMedia = realMatchMedia;
+      localStorage.clear();
     },
   };
 }
 
 describe("system appearance before the first subscriber", () => {
+  it("keeps the bundled palette and its mix intact when choosing a frontend theme", async () => {
+    const mix = JSON.stringify({ dark: "iris" });
+    using system = await loadThemeModuleWithSystemDark(false, {
+      "t3code:theme": "dark",
+      "t3code:theme-halves:v1": mix,
+    });
+    const { theme } = system;
+    expect(theme.getThemeSnapshot()).toMatchObject({
+      theme: "graphite",
+      resolvedTheme: "dark",
+      themeHalves: null,
+    });
+    expect(document.documentElement.dataset.themeId).toBe("graphite");
+    expect(theme.setTheme("ocean")).toBe(true);
+    expect(theme.readThemePreference()).toBe("ocean");
+    expect(localStorage.getItem("t3code:theme")).toBe("dark");
+    expect(localStorage.getItem("t3code:theme-halves:v1")).toBe(mix);
+  });
+
   it.each([
     { from: true, to: false, appearance: "light" },
     { from: false, to: true, appearance: "dark" },

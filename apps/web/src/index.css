@@ -141,6 +141,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     var(--sidebar)
   );
   --sidebar-row-content-inset: 0.625rem;
+  --sidebar-thread-height: 30px;
   --command-shell-inset: 0.5rem;
   --command-content-inset: 1rem;
   --floating-content-inset: 0.75rem;
@@ -3437,8 +3438,8 @@ body:has(.composer-context-tray:not([data-compact]) button[data-composer-context
   border-radius: 8px;
 }
 [data-thread-item] [data-sidebar-row]:not([data-testid="sidebar-row-card"]):not(.flex-col) {
-  height: 30px;
-  min-height: 30px;
+  height: var(--sidebar-thread-height);
+  min-height: var(--sidebar-thread-height);
 }
 li:is([data-thread-item], [data-testid="sidebar-project-folder"]):has(
     > [data-sidebar-row]:not([data-testid="sidebar-row-card"])

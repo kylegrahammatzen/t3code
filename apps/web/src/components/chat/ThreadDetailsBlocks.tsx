@@ -37,7 +37,7 @@ function sameIdsAsBefore(ids: string[]) {
   return ids;
 }
 
-/** Renders the card's blocks in the saved order; each one drags by the grip in its left gutter. */
+/** Rows drag by the left gutter. Standalone cards drag by their top edge. */
 export function ThreadDetailsBlocks(props: {
   readonly order: ReadonlyArray<ThreadDetailsBlockId>;
   readonly blocks: Readonly<Record<ThreadDetailsBlockId, ReactNode>>;
@@ -145,7 +145,7 @@ export function ThreadDetailsBlocks(props: {
               <div
                 key={block.id}
                 data-thread-details-block-id={block.id}
-                className="group/block relative has-[>div:last-child:empty]:hidden has-[>button[data-dragging]]:opacity-40"
+                className="relative has-[>div:last-child:empty]:hidden has-[>button[data-dragging]]:opacity-40"
               >
                 <BlockGrip
                   block={block}
@@ -244,13 +244,16 @@ const BlockGrip = memo(function BlockGrip(props: {
         {...listeners}
         aria-label={gt`Move ${{ name: m(props.block.label) }}`}
         className={cn(
-          "z-10 flex h-8 w-2.5 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground/70 opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover/block:opacity-100 active:cursor-grabbing pointer-coarse:hidden",
-          // In the row's margin, just before its icon.
-          props.inset === "section" ? "start-2.5 top-0.5" : "start-0 top-0",
+          "top-0 z-10 flex cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground/70 opacity-0 outline-none hover:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:cursor-grabbing pointer-coarse:hidden",
+          props.inset === "section" ? "left-1/2 h-2 w-14 -translate-x-1/2" : "start-0 h-8 w-2.5",
           isDragging && "opacity-100",
         )}
       >
-        <GripVerticalIcon className="size-3" aria-hidden />
+        {props.inset === "section" ? (
+          <span className="h-0.5 w-7 rounded-full bg-current" aria-hidden />
+        ) : (
+          <GripVerticalIcon className="size-3" aria-hidden />
+        )}
       </button>
     </>
   );
