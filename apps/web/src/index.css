@@ -3389,13 +3389,7 @@ code {
   }
 }
 
-/* A row's button names itself, so the thread's card steps aside while it is hovered. */
-body:has([data-row-action]:hover) [data-slot="tooltip-popup"] {
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* The same under the composer, while its labels are showing. */
+/* Hide duplicate tooltips while the composer shows its control labels. */
 body:has(.composer-context-tray:not([data-compact]) button[data-composer-context-control]:hover)
   [data-slot="tooltip-popup"] {
   opacity: 0;
