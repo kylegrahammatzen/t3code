@@ -1096,6 +1096,7 @@ function useChatMarkdownState(
     return openFileInPreview({
       threadRef,
       filePath: path,
+      localHomeDirectory: isClientHost ? homeDirectory : undefined,
       workspaceRoot: cwd,
       httpBaseUrl: preparedConnection.httpBaseUrl,
       createAssetUrl,

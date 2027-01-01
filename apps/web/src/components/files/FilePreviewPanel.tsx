@@ -71,6 +71,7 @@ import {
   type RefObject,
 } from "react";
 
+import { externalHtmlFolderResource } from "~/browser/externalHtmlPreview";
 import { isBrowserPreviewFile, openFileInPreview } from "~/browser/openFileInPreview";
 import { useAssetUrlRefresh } from "~/assets/assetUrls";
 import { useOpenAssetUrlState } from "~/assets/openAssetUrl";
@@ -358,17 +359,20 @@ export function WorkspaceBrowserPreview(props: {
   readonly workspaceMutationId: string | null;
   readonly refreshRevision?: number;
   readonly hideSave?: boolean;
+  readonly localHomeDirectory?: string | undefined;
 }) {
   const messages = useMessages();
   const isLocalFile = useAtomValue(clientHostEnvironmentAtom(props.environmentId));
   const pdf = isPdfPreviewFile(props.absolutePath);
-  const resource = workspaceAssetResource({
-    kind: pdf ? "media-file" : "workspace-file",
-    threadRef: props.threadRef,
-    draft: props.draft,
-    workspaceRoot: props.workspaceRoot,
-    absolutePath: props.absolutePath,
-  });
+  const resource =
+    externalHtmlFolderResource(props.absolutePath, props.workspaceRoot, props.localHomeDirectory) ??
+    workspaceAssetResource({
+      kind: pdf ? "media-file" : "workspace-file",
+      threadRef: props.threadRef,
+      draft: props.draft,
+      workspaceRoot: props.workspaceRoot,
+      absolutePath: props.absolutePath,
+    });
   const assetRevision = withRefreshRevision(props.workspaceMutationId, props.refreshRevision ?? 0);
   // Each workspace mutation or manual refresh re-mints the URL: a file outside the workspace is
   // signed by its inode, which an atomic replace changes.
@@ -1644,6 +1648,12 @@ function FilePreviewPanelContent({
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
   const remoteOpenState = useRemoteOpenState(environmentId);
+  const isClientHost = useAtomValue(clientHostEnvironmentAtom(environmentId));
+  const homeDirectory = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.homeDirectory,
+  );
+  const localHomeDirectory = isClientHost ? homeDirectory : undefined;
   const canRevealInFileManager = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.shellRevealInFileManager === true,
@@ -1976,6 +1986,7 @@ function FilePreviewPanelContent({
       const result = await openFileInPreview({
         threadRef,
         filePath: absolutePath,
+        localHomeDirectory,
         workspaceRoot: cwd,
         httpBaseUrl: environmentHttpBaseUrl,
         createAssetUrl,
@@ -2320,7 +2331,8 @@ function FilePreviewPanelContent({
             />
           ) : relativePath && renderBrowserFile && absolutePath ? (
             <WorkspaceBrowserPreview
-              key={absolutePath}
+              key={JSON.stringify([absolutePath, localHomeDirectory])}
+              localHomeDirectory={localHomeDirectory}
               environmentId={environmentId}
               threadRef={threadRef}
               draft={draft}
