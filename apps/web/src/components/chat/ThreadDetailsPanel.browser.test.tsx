@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   configAtom: null as unknown,
   hasServerThread: true,
   trackedFolders: [] as string[],
+  foldersAtom: null as unknown,
   statusAtom: null as unknown,
   refsAtom: null as unknown,
   commitHook: Promise.withResolvers<{ createdBranch?: string }>(),
@@ -129,6 +130,21 @@ vi.mock(import("~/state/server"), async (importOriginal) => {
     serverEnvironment: {
       ...actual.serverEnvironment,
       configValueAtom: (() => state.configAtom) as never,
+    },
+  };
+});
+vi.mock(import("~/state/filesystem"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    useFilesystemReadAccess: ((...args: Parameters<typeof actual.useFilesystemReadAccess>) => {
+      const access = actual.useFilesystemReadAccess(...args);
+      return state.foldersAtom === null ? access : { ...access, canReadFiles: true };
+    }) as never,
+    filesystemEnvironment: {
+      ...actual.filesystemEnvironment,
+      listFolders: ((target: never) =>
+        state.foldersAtom ?? actual.filesystemEnvironment.listFolders(target)) as never,
     },
   };
 });
@@ -496,6 +512,30 @@ it("opens uncommitted changes from a pinned checkout under a plain folder", asyn
     expect(fixture.openChanges).toHaveBeenCalledWith(repositoryPath, "unstaged");
   } finally {
     pins.unpin(threadRef, repositoryPath);
+  }
+});
+
+it("offers other repositories only while there is one to add", async () => {
+  using fixture = setup({ workspaceRoot: "/work", folder: "/work" });
+  state.trackedFolders = ["/work/notes", "/work/tracks"];
+  const folders = (tracksState: string) =>
+    AsyncResult.success({
+      folders: [
+        { path: "/work/notes", name: "notes", state: "plain" },
+        { path: "/work/tracks", name: "tracks", state: tracksState },
+      ],
+    });
+  const atom = Atom.make(folders("git"));
+  state.foldersAtom = atom;
+  try {
+    await using _screen = await render(<Panel fixture={fixture} worktreePath={null} />);
+    const others = page.getByRole("button", { name: "Other repositories..." });
+    await others.click();
+    await expect.element(page.getByRole("menuitem", { name: "tracks" })).toBeVisible();
+    appAtomRegistry.set(atom, folders("plain"));
+    await expect.element(others).not.toBeInTheDocument();
+  } finally {
+    state.foldersAtom = null;
   }
 });
 
