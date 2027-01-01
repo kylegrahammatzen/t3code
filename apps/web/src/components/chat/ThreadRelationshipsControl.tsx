@@ -154,7 +154,7 @@ function ThreadLineageRowList(props: {
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return;
-    const motion = createSidebarListMotion(list, list);
+    const motion = createSidebarListMotion(list);
     motion.update(false);
     // Only membership and order matter. Ignore ticking timers and the inert exit copies.
     const observer = new MutationObserver((changes) => {
@@ -181,13 +181,13 @@ function ThreadLineageRowList(props: {
   };
   return (
     <>
-      {/* ScrollArea's max-height viewport measures badly inside this scrolling panel. */}
+      {/* No scroller of its own: the panel scrolls, and a second one cuts rows off. */}
       <ul
         ref={listRef}
         tabIndex={-1}
         aria-label={gt`Related threads`}
         aria-keyshortcuts="Space Shift+Space"
-        className="relative m-0 max-h-[13.5rem] list-none overflow-y-auto p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 has-data-workflow-expanded:max-h-[min(28rem,55dvh)]"
+        className="relative m-0 list-none p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       >
         {props.children}
       </ul>
@@ -249,7 +249,11 @@ function ThreadLineageGroup<Row extends LineageRow>(props: {
     <Collapsible
       className="not-first:mt-2"
       open={expanded}
-      onOpenChange={props.onExpandedChange ?? setUncontrolledExpanded}
+      onOpenChange={(open) => {
+        // Reopening starts from the first page, so closing also undoes Show more.
+        if (!open) setVisibleCount(THREAD_LINEAGE_INITIAL_COUNT);
+        (props.onExpandedChange ?? setUncontrolledExpanded)(open);
+      }}
     >
       {/* Lines the label up with the rows' titles and the chevron with their provider icons. */}
       <div className="px-0.75">
@@ -1086,6 +1090,37 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     ) : (
       <LineageTooltipContent title={threadTitle} hint={hint} />
     );
+    const relationshipTrailing = (
+      <>
+        {agent && !failed && !parked && deriveSubagentElapsedMs(agent, 0) !== null ? (
+          <span className="shrink-0 text-2xs font-normal tabular-nums text-muted-foreground">
+            <AgentElapsed environmentId={props.environmentId} agent={agent} compact />
+            <span className="sr-only"> {threadRelationshipStatusLabel(rowStatus, m)}</span>
+          </span>
+        ) : !isMergeTarget ? (
+          <span
+            className={
+              // The checkmark already says it.
+              workflowGroup || rowStatus === "completed" || (rowStatus === "idle" && !parked)
+                ? "sr-only"
+                : `shrink-0 text-2xs ${failed ? "text-destructive" : "text-muted-foreground"}`
+            }
+          >
+            {threadRelationshipStatusLabel(parked ? "waiting" : rowStatus, m)}
+          </span>
+        ) : null}
+        {isAgentRow ? (
+          <ThreadAgentRowEnd
+            driver={providerDriver}
+            provider={provider}
+            providerEntries={providerEntries}
+            fallbackIcon={RelationshipIcon}
+            status={parked ? "waiting" : rowStatus}
+            statusClassName={stoppableStatusClass}
+          />
+        ) : null}
+      </>
+    );
     const relationshipContent = (
       <>
         {isAgentRow ? null : (
@@ -1107,32 +1142,11 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
         {agent ? null : (
           <ArrowRightIcon className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
         )}
-        {agent && !failed && !parked && deriveSubagentElapsedMs(agent, 0) !== null ? (
-          <span className="shrink-0 text-2xs font-normal tabular-nums text-muted-foreground">
-            <AgentElapsed environmentId={props.environmentId} agent={agent} compact />
-            <span className="sr-only"> {threadRelationshipStatusLabel(rowStatus, m)}</span>
-          </span>
-        ) : !isMergeTarget ? (
-          <span
-            className={
-              workflowGroup
-                ? "sr-only"
-                : `shrink-0 text-2xs ${failed ? "text-destructive" : "text-muted-foreground"}`
-            }
-          >
-            {threadRelationshipStatusLabel(parked ? "waiting" : rowStatus, m)}
-          </span>
-        ) : null}
-        {isAgentRow ? (
-          <ThreadAgentRowEnd
-            driver={providerDriver}
-            provider={provider}
-            providerEntries={providerEntries}
-            fallbackIcon={RelationshipIcon}
-            status={parked ? "waiting" : rowStatus}
-            statusClassName={stoppableStatusClass}
-          />
-        ) : null}
+        {workflowGroup ? (
+          <span className="sr-only">{threadRelationshipStatusLabel(rowStatus, m)}</span>
+        ) : (
+          relationshipTrailing
+        )}
       </>
     );
     const relationshipLink = (
@@ -1171,6 +1185,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
           stopping={stoppingId === agent.id}
           stopDisabled={stoppingId !== null}
           header={relationshipLink}
+          trailing={relationshipTrailing}
         />
       );
     }

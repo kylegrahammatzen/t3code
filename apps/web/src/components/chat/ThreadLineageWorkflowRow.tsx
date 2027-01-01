@@ -142,6 +142,7 @@ export function ThreadLineageWorkflowRow({
   environmentId,
   group,
   header,
+  trailing,
   providerInstanceId,
   provider,
   providers,
@@ -155,6 +156,8 @@ export function ThreadLineageWorkflowRow({
   readonly environmentId: EnvironmentId;
   readonly group: SubagentWorkflowGroup;
   readonly header: ReactNode;
+  /** The row's time, status and provider, shown in the control that expands it. */
+  readonly trailing: ReactNode;
   readonly providerInstanceId: ProviderInstanceId;
   readonly provider: ServerProvider | undefined;
   readonly providers: ReadonlyArray<ServerProvider> | undefined;
@@ -172,12 +175,12 @@ export function ThreadLineageWorkflowRow({
   const label = group.workflow.workflowName ?? group.workflow.title;
   const phases = group.phases.filter((phase) => phase.members.length > 0);
   return (
-    <li className="group" data-workflow-expanded={expanded ? "" : undefined}>
+    <li className="group">
       <div className={cn("relative", THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS)}>
         {header}
         {onStop ? (
           // Over the status, which hides while the button shows.
-          <div className="pointer-events-none absolute right-15.75 top-1/2 -translate-y-1/2 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
+          <div className="pointer-events-none absolute right-7.5 top-1/2 z-1 -translate-y-1/2 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
             <SharedTooltipTrigger
               render={
                 <ThreadDetailsControl
@@ -209,7 +212,7 @@ export function ThreadLineageWorkflowRow({
         <ThreadDetailsControl
           size="sm"
           variant="ghost"
-          part="secondary"
+          part="expand"
           aria-expanded={expanded}
           aria-label={expanded ? gt`Collapse ${{ label }}` : gt`Expand ${{ label }}`}
           onClick={() => setExpanded((value) => !value)}
@@ -221,6 +224,7 @@ export function ThreadLineageWorkflowRow({
               expanded && "rotate-180",
             )}
           />
+          {trailing}
         </ThreadDetailsControl>
       </div>
       {expanded ? (

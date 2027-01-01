@@ -36,6 +36,8 @@ const parts = {
   select: THREAD_DETAILS_PANEL_SELECT_ROW_CLASS,
   primary: THREAD_DETAILS_PANEL_SPLIT_PRIMARY_CLASS,
   secondary: THREAD_DETAILS_PANEL_SPLIT_SECONDARY_CLASS,
+  /** A secondary that also shows the end of its row. */
+  expand: cn(THREAD_DETAILS_PANEL_SPLIT_SECONDARY_CLASS, "w-auto gap-2.5 ps-1.5 pe-2.5"),
   icon: THREAD_DETAILS_PANEL_ICON_ACTION_CLASS,
   meta: THREAD_DETAILS_PANEL_META_ACTION_CLASS,
 };
