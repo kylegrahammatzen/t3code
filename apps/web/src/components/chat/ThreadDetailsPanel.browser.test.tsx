@@ -26,6 +26,8 @@ const state = vi.hoisted(() => ({
   configLoaded: true,
   configAtom: null as unknown,
   hasServerThread: true,
+  trackedFolders: [] as string[],
+  foldersAtom: null as unknown,
   statusAtom: null as unknown,
   refsAtom: null as unknown,
   commitHook: Promise.withResolvers<{ createdBranch?: string }>(),
@@ -97,6 +99,7 @@ vi.mock(import("~/state/entities"), async (importOriginal) => {
             title: state.workspaceRoot === SCRATCH_ROOT ? "No project" : "plain",
             workspaceRoot: state.workspaceRoot,
             scripts: [],
+            trackedFolders: state.trackedFolders,
           }) as never,
     useProjects: (() => []) as never,
     useQuietThreadShell: threadShell as never,
@@ -127,6 +130,21 @@ vi.mock(import("~/state/server"), async (importOriginal) => {
     serverEnvironment: {
       ...actual.serverEnvironment,
       configValueAtom: (() => state.configAtom) as never,
+    },
+  };
+});
+vi.mock(import("~/state/filesystem"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    useFilesystemReadAccess: ((...args: Parameters<typeof actual.useFilesystemReadAccess>) => {
+      const access = actual.useFilesystemReadAccess(...args);
+      return state.foldersAtom === null ? access : { ...access, canReadFiles: true };
+    }) as never,
+    filesystemEnvironment: {
+      ...actual.filesystemEnvironment,
+      listFolders: ((target: never) =>
+        state.foldersAtom ?? actual.filesystemEnvironment.listFolders(target)) as never,
     },
   };
 });
@@ -460,6 +478,31 @@ it("updates the draft base branch instead of checking out a previous worktree wh
     worktreePath: null,
     envMode: "worktree",
   });
+});
+
+it("offers other repositories only while there is one to add", async () => {
+  using fixture = setup({ workspaceRoot: "/work", folder: "/work" });
+  state.trackedFolders = ["/work/notes", "/work/tracks"];
+  const folders = (tracksState: string) =>
+    AsyncResult.success({
+      folders: [
+        { path: "/work/notes", name: "notes", state: "plain" },
+        { path: "/work/tracks", name: "tracks", state: tracksState },
+      ],
+    });
+  const atom = Atom.make(folders("git"));
+  state.foldersAtom = atom;
+  try {
+    await using _screen = await render(<Panel fixture={fixture} worktreePath={null} />);
+    const others = page.getByRole("button", { name: "Other repositories..." });
+    await others.click();
+    await expect.element(page.getByRole("menuitem", { name: "tracks" })).toBeVisible();
+    appAtomRegistry.set(atom, folders("plain"));
+    await expect.element(others).not.toBeInTheDocument();
+  } finally {
+    state.foldersAtom = null;
+    state.trackedFolders = [];
+  }
 });
 
 it("names the Changes row's line counts in words for screen readers", async () => {

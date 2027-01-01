@@ -217,13 +217,15 @@ const RepositorySection = memo(function RepositorySection(props: {
   );
 });
 
-/** Mounted while the menu is open, so the folder list is read only when someone asks for it. */
-function OtherRepositoryItems(props: {
+/** Offers the repositories the thread does not list yet. Left out when there are none. */
+function OtherRepositoriesMenu(props: {
   environmentId: EnvironmentId;
   projectId: ProjectId;
   threadCwd: string | null;
   taskFolder: TaskFolder | null;
   sections: RepositorySections;
+  /** The repository a worktree is being added for. */
+  addingName: string | null;
   onPick: (repository: { repositoryPath: string; name: string }) => void;
 }) {
   const folders = useEnvironmentQuery(
@@ -233,39 +235,51 @@ function OtherRepositoryItems(props: {
     }),
   );
   const gt = useGT();
-  if (folders.data === null) {
-    return (
-      <MenuItem disabled>
-        <MenuItemLabel>{folders.error ?? gt`Loading repositories...`}</MenuItemLabel>
-      </MenuItem>
-    );
-  }
+  const { addingName } = props;
   const repositories =
-    props.taskFolder === null
-      ? pinnableThreadRepositories({
-          folders: folders.data.folders,
-          sections: props.sections,
-          threadCwd: props.threadCwd,
-        })
-      : addableTaskFolderRepositories({
-          folders: folders.data.folders,
-          taskFolder: props.taskFolder,
-        });
-  if (repositories.length === 0) {
-    return (
-      <MenuItem disabled>
-        <MenuItemLabel>
-          <T>No other repositories</T>
-        </MenuItemLabel>
-      </MenuItem>
-    );
-  }
-  return repositories.map((repository) => (
-    <MenuItem key={repository.repositoryPath} onClick={() => props.onPick(repository)}>
-      <FolderGitIcon />
-      <MenuItemLabel dir={textDirection(repository.name)}>{repository.name}</MenuItemLabel>
-    </MenuItem>
-  ));
+    folders.data === null
+      ? []
+      : props.taskFolder === null
+        ? pinnableThreadRepositories({
+            folders: folders.data.folders,
+            sections: props.sections,
+            threadCwd: props.threadCwd,
+          })
+        : addableTaskFolderRepositories({
+            folders: folders.data.folders,
+            taskFolder: props.taskFolder,
+          });
+  // A failed read keeps the row, whose menu says what went wrong.
+  const failure = folders.data === null ? folders.error : null;
+  if (repositories.length === 0 && failure === null && addingName === null) return null;
+  return (
+    <Menu>
+      <MenuTrigger
+        render={<ThreadDetailsControl size="sm" variant="ghost" part="row" tone="muted" />}
+        disabled={addingName !== null}
+      >
+        <PlusIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
+        <span className={THREAD_DETAILS_PANEL_LABEL_CLASS}>
+          {addingName === null
+            ? gt`Other repositories...`
+            : gt`Adding a worktree of ${{ name: addingName }}...`}
+        </span>
+      </MenuTrigger>
+      <MenuPopup align="start">
+        {failure !== null ? (
+          <MenuItem disabled>
+            <MenuItemLabel>{failure}</MenuItemLabel>
+          </MenuItem>
+        ) : null}
+        {repositories.map((repository) => (
+          <MenuItem key={repository.repositoryPath} onClick={() => props.onPick(repository)}>
+            <FolderGitIcon />
+            <MenuItemLabel dir={textDirection(repository.name)}>{repository.name}</MenuItemLabel>
+          </MenuItem>
+        ))}
+      </MenuPopup>
+    </Menu>
+  );
 }
 
 /**
@@ -285,7 +299,6 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
   const { canReadFiles } = useFilesystemReadAccess(props.environmentId);
   const [showAll, setShowAll] = useState(false);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  const [isPickerOpen, setIsPickerOpen] = useState(false);
   const canAddWorktree = useAtomValue(
     filesystemEnvironment.addTaskFolderRepository.permissionAtom(props.environmentId),
   );
@@ -379,40 +392,24 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
       {props.reachesTracked &&
       canReadFiles &&
       (taskFolder === null || (props.isServerThread && canAddWorktree)) ? (
-        <Menu open={isPickerOpen} onOpenChange={setIsPickerOpen}>
-          <MenuTrigger
-            render={<ThreadDetailsControl size="sm" variant="ghost" part="row" tone="muted" />}
-            disabled={addingName !== null}
-          >
-            <PlusIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
-            <span className={THREAD_DETAILS_PANEL_LABEL_CLASS}>
-              {addingName === null
-                ? gt`Other repositories...`
-                : gt`Adding a worktree of ${{ name: addingName }}...`}
-            </span>
-          </MenuTrigger>
-          <MenuPopup align="start">
-            {isPickerOpen ? (
-              <OtherRepositoryItems
-                environmentId={props.environmentId}
-                projectId={props.projectId}
-                threadCwd={props.threadCwd}
-                taskFolder={taskFolder}
-                sections={sections}
-                onPick={(repository) => {
-                  if (taskFolder !== null) {
-                    void addWorktree(repository);
-                    return;
-                  }
-                  pin(threadRef, repository);
-                  // Pins beyond the visible few would land folded away, out of sight.
-                  if (pinned.length >= THREAD_REPOSITORY_SECTIONS_VISIBLE) setShowAll(true);
-                  setExpandedKey(repository.repositoryPath);
-                }}
-              />
-            ) : null}
-          </MenuPopup>
-        </Menu>
+        <OtherRepositoriesMenu
+          environmentId={props.environmentId}
+          projectId={props.projectId}
+          threadCwd={props.threadCwd}
+          taskFolder={taskFolder}
+          sections={sections}
+          addingName={addingName}
+          onPick={(repository) => {
+            if (taskFolder !== null) {
+              void addWorktree(repository);
+              return;
+            }
+            pin(threadRef, repository);
+            // Pins beyond the visible few would land folded away, out of sight.
+            if (pinned.length >= THREAD_REPOSITORY_SECTIONS_VISIBLE) setShowAll(true);
+            setExpandedKey(repository.repositoryPath);
+          }}
+        />
       ) : null}
     </>
   );
