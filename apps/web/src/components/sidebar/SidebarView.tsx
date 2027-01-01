@@ -48,14 +48,14 @@ const ColorDot = ({ color }: { readonly color: string | undefined }) => (
 );
 
 /** Switches between the inbox and project folders. */
-export function SidebarViewSwitch() {
+export function SidebarViewSwitch({ onSelect }: { onSelect?: (() => void) | undefined }) {
   const gt = useGT();
   const byProject = useClientSettings((settings) => settings.boringSidebarEnabled);
   return (
     <div
       role="group"
       aria-label={gt`Sidebar view`}
-      className="mt-2.5 grid grid-cols-2 rounded-md bg-foreground/6 p-0.5 text-xs"
+      className="mt-2.5 grid grid-cols-2 rounded-md bg-foreground/6 p-0.5 text-xs md:wco:mt-0"
     >
       {[
         { label: gt({ context: "sidebar view" })`Inbox`, projects: false },
@@ -65,7 +65,10 @@ export function SidebarViewSwitch() {
           key={label}
           type="button"
           aria-pressed={byProject === projects}
-          onClick={() => void updateClientSettings({ boringSidebarEnabled: projects })}
+          onClick={() => {
+            onSelect?.();
+            void updateClientSettings({ boringSidebarEnabled: projects });
+          }}
           className="h-6 cursor-pointer rounded-sm text-sidebar-muted-foreground outline-none transition-colors hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:bg-foreground/12 aria-pressed:font-medium aria-pressed:text-sidebar-foreground"
         >
           {label}

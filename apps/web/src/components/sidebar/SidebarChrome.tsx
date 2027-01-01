@@ -79,7 +79,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
     <div
       className={cn(
         "relative flex h-[var(--workspace-topbar-height)] shrink-0 flex-row items-center gap-2 pr-3",
-        "md:wco:h-[calc(var(--workspace-header-end)+var(--workspace-title-gap))] md:wco:pt-(--workspace-topbar-height)",
+        "md:wco:fixed md:wco:top-0 md:wco:left-0 md:wco:z-20 md:wco:w-(--sidebar-width) md:wco:max-w-[calc(100vw-var(--workspace-native-controls-inset))]",
         isElectron && "drag-region",
       )}
     >
@@ -92,10 +92,10 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
         />
       </div>
       <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden py-0.5">
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1 md:wco:gap-3">
           <SidebarBrand onBackdrop={backdropVariant !== null} />
           {isElectron ? (
-            <div className="hidden items-center md:flex">
+            <div className="hidden items-center md:flex md:wco:gap-0.5">
               <HistoryNavigationButton direction="back" onBackdrop={backdropVariant !== null} />
               <HistoryNavigationButton direction="forward" onBackdrop={backdropVariant !== null} />
             </div>
@@ -132,9 +132,11 @@ export function SidebarBrandWidthProbe({
       className="pointer-events-none invisible fixed top-0 left-0 flex w-max border-r border-transparent pr-3"
       ref={observeWidth}
     >
-      <div className={cn(TITLE_START_CLASS, "flex gap-1")}>
+      <div className={cn(TITLE_START_CLASS, "flex gap-1 md:wco:gap-3")}>
         <SidebarBrandMark onBackdrop={false} />
-        {isElectron ? <div className="w-[calc(2*var(--workspace-titlebar-control-size))]" /> : null}
+        {isElectron ? (
+          <div className="w-[calc(2*var(--workspace-titlebar-control-size))] md:wco:w-14.5" />
+        ) : null}
       </div>
     </div>
   );
@@ -162,7 +164,7 @@ function HistoryNavigationButton({
         <Button
           aria-label={label}
           className={cn(
-            "size-(--workspace-titlebar-control-size)! [-webkit-app-region:no-drag]",
+            "size-(--workspace-titlebar-control-size)! [-webkit-app-region:no-drag] md:wco:size-7!",
             onBackdrop && "relative top-auto translate-y-0",
           )}
           disabled={!enabled}
@@ -179,7 +181,7 @@ function HistoryNavigationButton({
       }
       side="bottom"
     >
-      <Icon className="size-3.5" />
+      <Icon className="size-3.5 md:wco:size-4.5" />
     </SharedTooltipTrigger>
   );
 }
@@ -210,7 +212,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
 
 function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
   return (
-    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
+    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight md:wco:text-base md:wco:font-semibold">
       <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
       <span
         className={cn(

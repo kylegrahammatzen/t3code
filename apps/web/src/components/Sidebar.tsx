@@ -1074,7 +1074,13 @@ function readRouteThreadKey(router: AnyRouter): string | null {
   return ref === null ? null : scopedThreadKey(ref);
 }
 
-export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
+export default function Sidebar({
+  routeReveal,
+  hasWindowCaption = false,
+}: {
+  routeReveal: SidebarRouteReveal;
+  hasWindowCaption?: boolean;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const excludedIds = useUiStateStore((store) => store.sidebarExcludedEnvironmentIds);
@@ -3874,7 +3880,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
   return (
     <SidebarFolderDrop>
-      <SidebarChromeHeader isElectron={isElectron} />
+      {hasWindowCaption ? null : <SidebarChromeHeader isElectron={isElectron} />}
       <SidebarContent
         ref={sidebarContentRef}
         className={cn(
@@ -3889,7 +3895,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         )}
         fixedHeader={
           <SidebarGroup
-            className="z-[1]"
+            className={cn("z-[1]", hasWindowCaption && "mt-(--workspace-topbar-height)")}
             onBlur={(event) => {
               const next = event.relatedTarget;
               if (
@@ -3902,6 +3908,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               if (showRecentSearches) clearSearchHighlight();
             }}
           >
+            {hasWindowCaption && projects.length > 0 ? (
+              <div className="mb-4 grid h-(--workspace-title-row-height) items-center">
+                <SidebarViewSwitch
+                  onSelect={() => {
+                    setSearchFocused(false);
+                    if (isSearchingThreads) clearThreadSearch();
+                    else if (showRecentSearches) clearSearchHighlight();
+                  }}
+                />
+              </div>
+            ) : null}
             <SidebarThreadHeader
               hasProjects={projects.length > 0 || excludedIds.length > 0}
               projectScope={
@@ -3941,7 +3958,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchHighlight={searchHighlight}
               onClearSearch={clearThreadSearch}
             />
-            {projects.length > 0 && !isSearchingThreads ? <SidebarViewSwitch /> : null}
+            {!hasWindowCaption && projects.length > 0 && !isSearchingThreads ? (
+              <SidebarViewSwitch />
+            ) : null}
           </SidebarGroup>
         }
       >
