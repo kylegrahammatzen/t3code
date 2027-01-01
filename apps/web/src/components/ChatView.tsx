@@ -4389,6 +4389,13 @@ export default function ChatView(props: ChatViewProps) {
                     activePendingApproval?.requestId ?? activePendingUserInput?.requestId ?? null
                   }
                   activeTurnStartedAt={activeWorkStartedAt}
+                  activeProviderName={
+                    isWorking && activeRuntime?.activeRunId
+                      ? (providerInstanceEntries.find(
+                          (entry) => entry.instanceId === activeRuntime.providerInstanceId,
+                        )?.displayName ?? null)
+                      : null
+                  }
                   providerStartingLabel={
                     providerStartingRun?.providerStartingLabelMsg
                       ? messages(providerStartingRun.providerStartingLabelMsg)
@@ -4875,6 +4882,7 @@ export default function ChatView(props: ChatViewProps) {
                 {isDraftHeroState ? null : (
                   <ThreadDetailsPanelHost
                     anchor={threadPanelPopoverAnchorRef}
+                    dockHost={rightPanelMaximized ? null : workspaceLayoutElement}
                     handle={threadPanelPopoverHandle}
                     forceNewWorktree={multipleModelSelections !== null}
                     environmentId={detailsEnvironmentId}

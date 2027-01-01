@@ -25,7 +25,7 @@ import { workEntryDisplayIndicatesToolFailure } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
 import { escapeAsterisksOutsideMath } from "~/markdown/wordsHast";
 import { assetMediaActionsSource } from "./ChatMarkdownMedia";
-import { ChevronDownIcon, ChevronRightIcon, Minimize2Icon, XIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, ClockIcon, Minimize2Icon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { getVirtualizedScrollFadeClassName } from "../ui/scroll-area";
 import {
@@ -518,6 +518,8 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   const {
     isCompacting,
     isPreparingWorktree,
+    activeProviderName,
+    awaitingUser,
     liveAnswerPreview,
     providerStartingLabel,
     providerStarting,
@@ -525,18 +527,24 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
   // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
   const live = ctx.pendingApprovals.size === 0;
-  const label =
+  // Explicit reasoning has its own work row. Between provider updates (including
+  // Codex sleeps) the client knows who it awaits, but not what the model is doing.
+  const status =
     (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
     row.label ??
-    liveAnswerPreview ??
-    gt`Thinking`;
+    liveAnswerPreview;
+  const waiting = status === null && live && !awaitingUser && activeProviderName !== null;
+  const label =
+    status ?? (waiting ? gt`Waiting for ${{ provider: activeProviderName }}` : gt`Thinking`);
   const activity = (
     <LiveActivityRow
       label={label}
       dir={textDirection(label)}
       iconName={row.label === undefined ? "brain" : "bot"}
       iconNode={
-        providerStarting === null ? undefined : (
+        waiting ? (
+          <ClockIcon aria-hidden className="size-4" />
+        ) : providerStarting === null ? undefined : (
           <ProviderStartingIcon
             environmentId={ctx.activeThreadEnvironmentId ?? null}
             instanceId={providerStarting.instanceId}
@@ -544,8 +552,8 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
           />
         )
       }
-      active={live}
-      shimmer={live}
+      active={live && !waiting}
+      shimmer={live && !waiting}
     />
   );
   const { groupId } = row;

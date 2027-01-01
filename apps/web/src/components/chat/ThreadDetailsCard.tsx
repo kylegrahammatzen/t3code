@@ -1,4 +1,5 @@
 import { useGT } from "gt-react";
+import { createPortal } from "react-dom";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import {
   useLayoutEffect,
@@ -52,6 +53,7 @@ function compactRetainedWorkspaceHeight(element: HTMLElement) {
 export function ThreadDetailsCard({
   threadRef,
   anchor,
+  dockHost,
   handle,
   contentKey,
   onContextMenu,
@@ -59,6 +61,8 @@ export function ThreadDetailsCard({
 }: {
   threadRef: ScopedThreadRef;
   anchor: RefObject<Element | null>;
+  /** Keep inline details at the workspace edge while the panel beside the chat resizes. */
+  dockHost?: HTMLElement | null | undefined;
   handle: ReturnType<typeof PopoverCreateHandle>;
   /** Changes when the set of rendered items changes, so cached heights are measured again. */
   contentKey: string;
@@ -167,6 +171,24 @@ export function ThreadDetailsCard({
       </ScrollArea>
     </div>
   );
+  const inlineCard =
+    placement && inlineOpen ? (
+      <aside
+        {...detailsArea}
+        data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
+        // It sits on the window frame beside the chat's card. The stylesheet sets where it starts.
+        className="absolute top-0 z-20 [--thread-details-gutter-end:0px] [--thread-details-gutter-start:var(--workspace-card-gap)]"
+        style={{
+          right: placement.right,
+          width: placement.width,
+          height: `calc(${height}px + var(--thread-details-heading-height, 0px))`,
+        }}
+        data-density={density}
+        data-thread-details-panel="inline"
+      >
+        {card}
+      </aside>
+    ) : null;
   return (
     <Popover
       handle={handle}
@@ -196,23 +218,7 @@ export function ThreadDetailsCard({
         useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", open);
       }}
     >
-      {placement && inlineOpen ? (
-        <aside
-          {...detailsArea}
-          data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
-          // It sits on the window frame beside the chat's card. The stylesheet sets where it starts.
-          className="absolute top-(--thread-details-top,0px) bottom-0 z-20 [--thread-details-gutter-end:0px] [--thread-details-gutter-start:var(--workspace-card-gap)]"
-          style={{
-            right: placement.right,
-            width: placement.width,
-            maxHeight: `calc(${height}px - var(--thread-details-top, 0px))`,
-          }}
-          data-density={density}
-          data-thread-details-panel="inline"
-        >
-          {card}
-        </aside>
-      ) : null}
+      {inlineCard && dockHost ? createPortal(inlineCard, dockHost) : inlineCard}
       {/* Rendered in both modes: base-ui keeps a popup that unmounts mid-open
           mounted, because its exit animation never finishes. Staying in the tree
           lets it close cleanly when the card switches inline. */}

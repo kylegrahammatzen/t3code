@@ -3,6 +3,38 @@ import { render } from "../../test/render";
 import { createSidebarListMotion } from "./Sidebar.motion";
 
 describe("sidebar list motion", () => {
+  it("changes inbox section without dragging a title across the other chats", async () => {
+    await using screen = await render(null);
+    const list = document.createElement("ul");
+    list.style.cssText = "position: relative; margin: 0";
+    for (let i = 0; i < 9; i++) {
+      const row = document.createElement("li");
+      row.dataset.sidebarSection = "running";
+      row.style.height = "32px";
+      row.textContent = `Thread ${i}`;
+      list.append(row);
+    }
+    screen.container.append(list);
+    const finished = list.firstElementChild as HTMLElement;
+    const motion = createSidebarListMotion(list);
+    try {
+      motion.update(false);
+      finished.dataset.sidebarSection = "read";
+      list.append(finished);
+      motion.update(true);
+      const animations = list.getAnimations({ subtree: true });
+      for (const animation of animations) animation.pause();
+      for (const time of [0, 30, 75, 150]) {
+        for (const animation of animations) animation.currentTime = time;
+        const relativeTop = finished.getBoundingClientRect().top - list.getBoundingClientRect().top;
+        expect(Math.abs(relativeTop - finished.offsetTop)).toBeLessThanOrEqual(32);
+      }
+      expect(getComputedStyle(finished).opacity).toBe("1");
+    } finally {
+      motion.dispose();
+    }
+  });
+
   it.each(["restore", "delete"])(
     "keeps Show more one row below the replacement during %s",
     async (action) => {

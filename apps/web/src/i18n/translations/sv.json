@@ -5166,6 +5166,7 @@
   "63765670d612e2c0": [["count", "plural", { "one": [["count"], " aktiv agent"], "other": [["count"], " aktiva agenter"] }]],
   "f4863adc6ba72b82": "Konfigurationsskript",
   "573cc24c455d486e": ["Konfigurationen i bakgrunden körs fortfarande: ", ["scriptName"], ". Visa förloppet."],
+  "71980bf79e333d17": ["Väntar på ", ["provider"]],
   "ff6edf13509031be": "Konfigurerar worktree…",
   "eb06160a98c4dd18": ["Har arbetat i ", { "t": "WorkingTimer", "i": 1 }],
   "90e4f528f3f30fc2": "Arbetar...",

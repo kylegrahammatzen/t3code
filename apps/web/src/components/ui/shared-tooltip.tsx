@@ -51,6 +51,8 @@ interface SharedTooltipContent {
   readonly className?: string;
   /** Its text is there to be copied: a press in the popup or a selection keeps it open. */
   readonly selectable?: boolean;
+  /** The trigger can scroll or animate under a resting pointer, as a sidebar row does. */
+  readonly allowStationaryHover?: boolean;
 }
 
 interface SharedTooltipState extends SharedTooltipContent {
@@ -505,27 +507,30 @@ export function useSharedTooltip(
     [api],
   );
   if (!api) return null;
+  const beginHover = (trigger: HTMLElement) => {
+    awaitingPointerMove.current = false;
+    anchorRef.current = trigger;
+    hoveredWhileDisabled.current = !enabled;
+    if (enabled) {
+      api.hover(trigger, content, () =>
+        scrollTracker?.hover(trigger, api, () => api.dismiss(trigger)),
+      );
+    }
+  };
   return {
     // Touch never opens it, as Base UI's mouseOnly trigger; taps also send compatibility mouse events.
     onPointerEnter: (event) => {
       if (event.pointerType === "touch") return;
       anchorRef.current = event.currentTarget;
       awaitingPointerMove.current = true;
+      if (content.allowStationaryHover && event.buttons === 0) beginHover(event.currentTarget);
     },
     // Capture runs outer triggers first, so a nested trigger still wins as it did on pointerenter.
     onPointerMoveCapture: (event) => {
       if (!awaitingPointerMove.current || event.pointerType === "touch") return;
       // Dragging out of a selectable popup must not open the next trigger's.
-      if (content.selectable && event.buttons !== 0) return;
-      awaitingPointerMove.current = false;
-      const trigger = event.currentTarget;
-      anchorRef.current = trigger;
-      hoveredWhileDisabled.current = !enabled;
-      if (!enabled) return;
-      // Scrolling the timeline closes it, as it does a TooltipTrigger's.
-      api.hover(trigger, content, () =>
-        scrollTracker?.hover(trigger, api, () => api.dismiss(trigger)),
-      );
+      if ((content.selectable || content.allowStationaryHover) && event.buttons !== 0) return;
+      beginHover(event.currentTarget);
     },
     onPointerLeave: (event) => {
       awaitingPointerMove.current = false;
@@ -599,6 +604,7 @@ export function SharedTooltipTrigger({
   variant,
   className,
   selectable = false,
+  allowStationaryHover = false,
   disabled,
 }: {
   render: ReactElement;
@@ -612,6 +618,7 @@ export function SharedTooltipTrigger({
   variant?: SharedTooltipContent["variant"];
   className?: SharedTooltipContent["className"];
   selectable?: boolean;
+  allowStationaryHover?: boolean;
   disabled?: boolean | undefined;
 }) {
   const inactive = disabled ?? renderedDisabled(render);
@@ -623,6 +630,7 @@ export function SharedTooltipTrigger({
       collisionAvoidance,
       holdPositionOnExit,
       selectable,
+      allowStationaryHover,
       ...(align ? { align } : {}),
       ...(sideOffset === undefined ? {} : { sideOffset }),
       ...(variant ? { variant } : {}),

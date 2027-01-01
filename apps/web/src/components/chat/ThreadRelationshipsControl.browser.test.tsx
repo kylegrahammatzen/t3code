@@ -228,6 +228,79 @@ it("waits for the title lookup before showing a transfer whose thread has no she
   await expect.element(failed.getByText(deletedSideChat, { exact: true })).toBeVisible();
 });
 
+function makeLineageAgent(
+  projection: ReturnType<typeof makeThreadProjectionFixture>,
+  title: string,
+  status: "running" | "completed",
+  childThreadId = ThreadId.make(title + "-child"),
+) {
+  return {
+    id: NodeId.make(title),
+    threadId: projection.thread.id,
+    runId: null,
+    parentNodeId: NodeId.make("parent"),
+    origin: "app_owned",
+    createdBy: "agent",
+    driver: "codex",
+    providerInstanceId: projection.thread.providerInstanceId,
+    providerThreadId: null,
+    childThreadId,
+    nativeTaskRef: null,
+    prompt: "Inspect the change",
+    title,
+    model: null,
+    status,
+    result: null,
+    startedAt: null,
+    completedAt: status === "running" ? null : projection.thread.updatedAt,
+    updatedAt: projection.thread.updatedAt,
+  };
+}
+
+it("uses Inbox motion when a running agent moves into Previous agents", async () => {
+  setup();
+  const projection = makeThreadProjectionFixture();
+  const agents = [
+    makeLineageAgent(projection, "Headwear", "running"),
+    makeLineageAgent(projection, "Boots", "running"),
+  ];
+  state.projection = { ...projection, subagents: agents };
+  const panel = (showSideChats: boolean) => (
+    <ThreadRelationshipsPanel
+      environmentId={environmentId}
+      threadId={projection.thread.id}
+      showLineage
+      showSideChats={showSideChats}
+    />
+  );
+  await using screen = await render(panel(true));
+  const list = screen.getByRole("list", { name: "Related threads" }).element();
+  const first = list.querySelector("li")!;
+  const second = first.nextElementSibling!;
+  const finished = agents.find(({ title }) => first.textContent?.includes(title))!;
+  const height = first.offsetHeight;
+  const slide = vi.spyOn(second, "animate");
+  state.projection = {
+    ...projection,
+    subagents: agents.map((row) =>
+      row === finished ? makeLineageAgent(projection, row.title, "completed") : row,
+    ),
+  };
+  await screen.rerender(panel(false));
+  expect(slide).toHaveBeenCalledWith(
+    [{ transform: `translateY(${height}px)` }, { transform: "translateY(0px)" }],
+    expect.objectContaining({ duration: 150, easing: "ease-out" }),
+  );
+  await expect.poll(() => list.children.length).toBe(1);
+  const toggle = screen.getByRole("button", { name: /Previous agents/ });
+  await toggle.click();
+  await expect
+    .element(screen.getByRole("button", { name: new RegExp(finished.title) }))
+    .toBeVisible();
+  await toggle.click();
+  await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+});
+
 it("opens an idle child beside the thread, and in its place with the modifier", async () => {
   setup();
   const projection = makeThreadProjectionFixture();
@@ -235,29 +308,7 @@ it("opens an idle child beside the thread, and in its place with the modifier", 
   const environmentId = EnvironmentId.make("local");
   state.projection = {
     ...projection,
-    subagents: [
-      {
-        id: NodeId.make("agent"),
-        threadId: projection.thread.id,
-        runId: null,
-        parentNodeId: NodeId.make("parent"),
-        origin: "app_owned",
-        createdBy: "agent",
-        driver: "codex",
-        providerInstanceId: projection.thread.providerInstanceId,
-        providerThreadId: null,
-        childThreadId: childId,
-        nativeTaskRef: null,
-        prompt: "Inspect the change",
-        title: "Idle child",
-        model: null,
-        status: "completed",
-        result: null,
-        startedAt: null,
-        completedAt: projection.thread.updatedAt,
-        updatedAt: projection.thread.updatedAt,
-      },
-    ],
+    subagents: [makeLineageAgent(projection, "Idle child", "completed", childId)],
   };
   await using screen = await render(
     <ThreadRelationshipsPanel

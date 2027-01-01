@@ -476,6 +476,47 @@ describe("MessagesTimeline work rows", () => {
     },
   );
 
+  it("shows a provider wait between updates without overriding startup or a streaming reply", async () => {
+    const runId = RunId.make("waiting-for-provider");
+    const props = {
+      ...baseProps(),
+      isWorking: true,
+      latestRun: {
+        runId,
+        startedAt: "2026-10-20T18:00:00.000Z",
+        completedAt: null,
+        status: "running" as const,
+      },
+      activeProviderName: "Codex",
+    };
+    const entries = [message("I will check back later.", { role: "assistant", runId }, "progress")];
+    await using screen = await renderElement(
+      <MessagesTimeline {...props} timelineEntries={entries} />,
+    );
+    await expect.poll(screen.text).toContain("Waiting for Codex");
+    expect(screen.text()).not.toContain("Thinking");
+    await screen.rerender(
+      <MessagesTimeline
+        {...props}
+        timelineEntries={entries}
+        providerStartingLabel="Starting Codex"
+      />,
+    );
+    await expect.poll(screen.text).toContain("Starting Codex");
+    expect(screen.text()).not.toContain("Waiting for Codex");
+    await screen.rerender(
+      <MessagesTimeline
+        {...props}
+        timelineEntries={[
+          ...entries,
+          message("Next update", { role: "assistant", runId, streaming: true }, "reply"),
+        ]}
+      />,
+    );
+    await expect.poll(screen.text).toContain("Next update");
+    expect(screen.text()).not.toContain("Waiting for Codex");
+  });
+
   it("keeps following a streaming turn after a heading is expanded at the bottom", async () => {
     const props = { ...baseProps(), isWorking: true };
     const runId = RunId.make("live-run");

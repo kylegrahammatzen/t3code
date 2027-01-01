@@ -545,17 +545,14 @@ export function UsagePage() {
   );
 
   return (
-    <AppRouteModal label={gt`Usage`} placement="workspace" actionsRef={modalActionsRef}>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="@container/usage-header flex min-h-11 shrink-0 items-center gap-1 border-b border-border/60 ps-4 pe-2.5">
+    <AppRouteModal label={gt`Usage`} compact actionsRef={modalActionsRef}>
+      <div className="flex min-h-0 min-w-0 flex-auto flex-col">
+        <header className="@container/usage-header flex min-h-12 shrink-0 items-center gap-1 border-b ps-5 pe-2">
           {topbarContent}
         </header>
 
-        <ScrollArea className="min-h-0 flex-1" observeContent>
-          <WorkspacePageContainer
-            width="wide"
-            className="@container/usage px-4 pt-4 sm:px-5 sm:pt-5"
-          >
+        <ScrollArea className="h-auto min-h-0 flex-auto" observeContent>
+          <WorkspacePageContainer width="wide" className="@container/usage py-5">
             {accessPrompts.length > 0 ? (
               <UsageAccessQuestion prompts={accessPrompts} />
             ) : selectedEnvironments.length === 0 ? (
@@ -713,12 +710,12 @@ function UsageOverview({
           {message}
         </p>
       ))}
-      <section className="grid gap-5 rounded-xl border border-border/60 bg-card p-4 @3xl/usage:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
+      <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-5">
           <div className="flex flex-col gap-1">
             <p
               className={cn(
-                "text-3xl font-semibold text-foreground tabular-nums",
+                "text-4xl font-semibold text-foreground tabular-nums",
                 figureClass(loadingPartial),
               )}
             >
@@ -868,7 +865,7 @@ function UsageOverview({
         <h2 className="text-sm font-medium text-foreground">
           <T>Totals</T>
         </h2>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 @2xl/usage:grid-cols-5">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-5">
           <Metric
             loading={loadingPartial}
             label={gt`Processed tokens`}
@@ -899,10 +896,7 @@ function UsageOverview({
 
       {merged.totalTokens > 0 ? (
         <section
-          className={cn(
-            "grid gap-x-12 gap-y-8 @4xl/usage:grid-cols-2",
-            figureClass(loadingPartial),
-          )}
+          className={cn("grid gap-x-12 gap-y-8 lg:grid-cols-2", figureClass(loadingPartial))}
         >
           {metric === "tokens" ? (
             <UsageShareBar
@@ -968,7 +962,7 @@ function UsageOverview({
                 <th className="py-2 pl-6 font-normal">
                   <T>Cost</T>
                 </th>
-                <th className="hidden py-2 pl-6 font-normal @lg/usage:table-cell">
+                <th className="hidden py-2 pl-6 font-normal sm:table-cell">
                   <T context="column heading, percentage share">Share</T>
                 </th>
                 <th className="py-2 pr-2 pl-6 font-normal">
@@ -1029,7 +1023,7 @@ function UsageOverview({
                           formatUsd(model.costUsd, locale)
                         )}
                       </td>
-                      <td className={cn("hidden py-2.5 pl-6 @lg/usage:table-cell", rowFigures)}>
+                      <td className={cn("hidden py-2.5 pl-6 sm:table-cell", rowFigures)}>
                         {share === null ? "" : formatPercent(share, undefined, locale)}
                       </td>
                       <td className={cn("py-2.5 pr-2 pl-6", rowFigures)}>
@@ -1474,7 +1468,7 @@ function UsageSkeleton() {
   const gt = useGT();
   return (
     <>
-      <section className="grid gap-5 rounded-xl border border-border/60 bg-card p-4 @3xl/usage:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
+      <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-1">
             <Skeleton className="h-10 w-36" />
@@ -1519,7 +1513,7 @@ function UsageSkeleton() {
         />
       </section>
 
-      <section className="grid gap-x-12 gap-y-8 @4xl/usage:grid-cols-2">
+      <section className="grid gap-x-12 gap-y-8 lg:grid-cols-2">
         <div className="flex flex-col gap-2.5">
           <Skeleton className="h-5 w-28" />
           <Skeleton className="h-2" />
@@ -1542,7 +1536,7 @@ function UsageSkeleton() {
 
 function MetricSkeletons({ labels }: { readonly labels: readonly string[] }) {
   return (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 @2xl/usage:grid-cols-5">
+    <div className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-5">
       {labels.map((label) => (
         <div key={label} className="flex flex-col gap-0.5">
           <span className="text-xs text-muted-foreground">{label}</span>

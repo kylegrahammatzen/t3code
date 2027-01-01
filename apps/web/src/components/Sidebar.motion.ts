@@ -15,11 +15,7 @@ type RowPosition = {
 
 // A shelf change can span the whole list. Fade at both ends without crossing other titles.
 const crossesShelf = (from: RowPosition, to: RowPosition) =>
-  from.section !== to.section &&
-  (from.section === "working" ||
-    to.section === "working" ||
-    from.section === "settled" ||
-    to.section === "settled");
+  from.section !== to.section && from.top !== to.top;
 
 function progress(animation: Animation) {
   return animation.playState === "finished"
@@ -31,7 +27,10 @@ const rowId = (row: HTMLElement) =>
   row.querySelector<HTMLElement>("[data-sidebar-row]")?.dataset.sidebarRow;
 
 /** Position the list so all direct children's offsetTop share an origin. */
-export function createSidebarListMotion(parent: HTMLUListElement) {
+export function createSidebarListMotion(
+  parent: HTMLUListElement,
+  scroller = parent.closest<HTMLElement>('[data-slot="scroll-area-viewport"]'),
+) {
   let positions: Map<HTMLElement, RowPosition> | null = null;
   let disposed = false;
   const reducedMotion = parent.ownerDocument.defaultView?.matchMedia(
@@ -44,7 +43,6 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     { animation: Animation; from: number; id: string | undefined }
   >();
   let released: { tops: Map<HTMLElement, number>; scrollTop: number } | null = null;
-  const scroller = parent.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
   const originalPaddingBottom = parent.style.paddingBottom;
   let releasePadding = 0;
   let scrollTop = scroller?.scrollTop ?? 0;
@@ -123,7 +121,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     const animation = clone.animate(
       {
         // Finish fading before the next title slides into this row.
-        opacity: position.section === "settled" ? [from, 0, 0] : [from, 0],
+        opacity: position.section !== undefined ? [from, 0, 0] : [from, 0],
         transform: ["translateY(0px)", `translateY(${travel}px)`],
       },
       // Preserve the invisible final frame until the finish event removes the copy.
@@ -337,8 +335,9 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
                 {
                   // Let the outgoing title clear the space before revealing its replacement.
                   opacity:
-                    leavingSettled &&
-                    (position.section === "active" || position.section === "settled")
+                    crossed.has(node) ||
+                    position.section === "heading" ||
+                    (leavingSettled && position.section === "settled")
                       ? [from, from, 1]
                       : [from, 1],
                   transform: [`translateY(${travel}px)`, "translateY(0px)"],

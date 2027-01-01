@@ -5949,6 +5949,7 @@
   "63765670d612e2c0": [["count", "plural", { "few": [["count"], " aktywne agenty"], "many": [["count"], " aktywnych agentów"], "one": [["count"], " aktywny agent"], "other": [["count"], " aktywnych agentów"] }]],
   "f4863adc6ba72b82": "Skrypt konfiguracji",
   "573cc24c455d486e": ["Konfiguracja w tle nadal działa: ", ["scriptName"], ". Pokaż postęp konfiguracji."],
+  "71980bf79e333d17": ["Oczekiwanie na odpowiedź ", ["provider"]],
   "ff6edf13509031be": "Konfigurowanie worktree…",
   "eb06160a98c4dd18": ["Działa od ", { "t": "WorkingTimer", "i": 1 }],
   "90e4f528f3f30fc2": "Działa...",

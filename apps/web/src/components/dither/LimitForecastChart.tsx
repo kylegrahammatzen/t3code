@@ -214,7 +214,7 @@ export function LimitForecastChart({
             </span>
           ))}
         </div>
-        <div className={cn("relative border-y border-border/50", compact ? "h-14" : "h-36")}>
+        <div className={cn("relative border-y border-border/50", compact ? "h-14" : "h-22")}>
           {marks.map(({ at }) => (
             <span
               key={at}

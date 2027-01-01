@@ -2147,7 +2147,7 @@ export default function ThreadTerminalDrawer({
     "relative flex min-w-0 flex-col overflow-hidden bg-background",
     isPanel
       ? "h-full flex-1"
-      : "workspace-card z-45 shrink-0 max-md:border-t max-md:border-foreground/17 md:mt-(--workspace-card-gap)",
+      : "workspace-card z-45 shrink-0 max-md:border-t max-md:border-foreground/17 md:mt-(--workspace-card-gap) md:mr-(--chat-dock-width)",
   );
 
   if (normalizedTerminalIds.length === 0) {

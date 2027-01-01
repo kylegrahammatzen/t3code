@@ -28,6 +28,7 @@ export interface ChatCanvasMeasurements {
     readonly endWidth: number;
   };
   readonly height: number;
+  readonly detailsHeight?: number;
   readonly padding: number;
   readonly maxChatWidth: number;
   readonly maxHtmlPreviewWidth: number;
@@ -80,6 +81,7 @@ const sameMeasurements = (a: ChatCanvasMeasurements, b: ChatCanvasMeasurements) 
   a.transition?.from.cardReserve === b.transition?.from.cardReserve &&
   a.transition?.endWidth === b.transition?.endWidth &&
   a.height === b.height &&
+  a.detailsHeight === b.detailsHeight &&
   a.padding === b.padding &&
   a.maxChatWidth === b.maxChatWidth &&
   a.maxHtmlPreviewWidth === b.maxHtmlPreviewWidth &&
@@ -155,13 +157,17 @@ export function resolveChatCanvasModel({
   detailsCardInlineOpen: boolean;
 }) {
   const container = { width: measurements.width, height: measurements.height };
+  const detailsContainer = {
+    width: container.width,
+    height: measurements.detailsHeight ?? container.height,
+  };
   const { findBar } = measurements;
   const detailsCardTopInset = findBar?.bottom ?? 0;
   const lane = { padding: measurements.padding, minChatWidth: measurements.minChatWidth };
   // The preview avoids where an open inline card would sit, whether or not a
   // preview overlap has pushed the card itself into popover mode.
   const preferredDetailsCard = resolveThreadDetailsCardLayout({
-    container,
+    container: detailsContainer,
     narrowestWidth: measurements.narrowestWidth ?? measurements.width,
     width: measurements.detailsCardWidth,
     lane,
@@ -223,7 +229,7 @@ export function resolveChatCanvasModel({
   const openLayout =
     detailsCardInlineOpen || !openCard || !preview ? layout : resolveLayout(openCard);
   const detailsCardPlacement = resolveThreadDetailsCardLayout({
-    container,
+    container: detailsContainer,
     narrowestWidth: measurements.narrowestWidth ?? measurements.width,
     width: measurements.detailsCardWidth,
     lane,
@@ -273,7 +279,7 @@ function layoutBesideCard(
 // An open inline card's lane once the canvas settles at `width`.
 function settledCardLane(measurements: ChatCanvasMeasurements, width: number): CardLaneAnchor {
   const card = resolveThreadDetailsCardLayout({
-    container: { width, height: measurements.height },
+    container: { width, height: measurements.detailsHeight ?? measurements.height },
     width: measurements.detailsCardWidth,
     lane: { padding: measurements.padding, minChatWidth: measurements.minChatWidth },
     frame: null,

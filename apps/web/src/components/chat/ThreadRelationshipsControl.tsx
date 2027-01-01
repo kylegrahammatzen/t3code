@@ -3,6 +3,8 @@ import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import { createSidebarListMotion } from "../Sidebar.motion";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { SectionHeaderStatus } from "../ui/collapsible-section-header";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -58,7 +60,14 @@ import {
   UnplugIcon,
 } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { memo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  memo,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import type { MessageResolver } from "~/i18n/messages";
 
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
@@ -142,6 +151,29 @@ function ThreadLineageRowList(props: {
 }) {
   const gt = useGT();
   const listRef = useRef<HTMLUListElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes DOM row changes and disposes the list's Web Animations when it unmounts
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const motion = createSidebarListMotion(list, list);
+    motion.update(false);
+    // Only membership and order matter. Ignore ticking timers and the inert exit copies.
+    const observer = new MutationObserver((changes) => {
+      if (
+        changes.some((change) =>
+          [...change.addedNodes, ...change.removedNodes].some(
+            (node) => node instanceof HTMLElement && !node.inert,
+          ),
+        )
+      )
+        motion.update(true);
+    });
+    observer.observe(list, { childList: true });
+    return () => {
+      observer.disconnect();
+      motion.dispose();
+    };
+  }, []);
   const showMore = () => {
     const exhausting = props.hiddenCount <= THREAD_LINEAGE_PAGE_COUNT;
     props.onShowMore();
@@ -156,7 +188,7 @@ function ThreadLineageRowList(props: {
         tabIndex={-1}
         aria-label={gt`Related threads`}
         aria-keyshortcuts="Space Shift+Space"
-        className="m-0 max-h-[13.5rem] list-none overflow-y-auto p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 has-data-workflow-expanded:max-h-[min(28rem,55dvh)]"
+        className="relative m-0 max-h-[13.5rem] list-none overflow-y-auto p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 has-data-workflow-expanded:max-h-[min(28rem,55dvh)]"
       >
         {props.children}
       </ul>
@@ -205,52 +237,45 @@ function ThreadLineageGroup<Row extends LineageRow>(props: {
     return status === "failed" || status === "error";
   }).length;
   if (props.rows.length === 0) return null;
+  const list = (
+    <ThreadLineageRowList
+      hiddenCount={hiddenCount}
+      onShowMore={() => setVisibleCount((count) => count + THREAD_LINEAGE_PAGE_COUNT)}
+    >
+      {props.children(visibleRows)}
+    </ThreadLineageRowList>
+  );
+  if (!props.label) return <div>{list}</div>;
   return (
-    <div>
-      {props.label ? (
-        <ThreadDetailsControl
-          aria-expanded={expanded}
-          onClick={() => {
-            const next = !expanded;
-            if (props.onExpandedChange) props.onExpandedChange(next);
-            else setUncontrolledExpanded(next);
-          }}
-        >
-          <BotIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
-          <span className={cn(THREAD_DETAILS_PANEL_LABEL_CLASS, "min-w-0 flex-1 truncate")}>
-            {props.label}
+    <Collapsible open={expanded} onOpenChange={props.onExpandedChange ?? setUncontrolledExpanded}>
+      <ThreadDetailsControl render={<CollapsibleTrigger />}>
+        <BotIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
+        <span className={cn(THREAD_DETAILS_PANEL_LABEL_CLASS, "min-w-0 flex-1 truncate")}>
+          {props.label}
+        </span>
+        {failedCount > 0 ? (
+          <SectionHeaderStatus>
+            <T>
+              <Var>{failedCount}</Var> failed
+            </T>
+          </SectionHeaderStatus>
+        ) : null}
+        {expanded ? null : (
+          <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">
+            {props.rows.length}
           </span>
-          {failedCount > 0 ? (
-            <SectionHeaderStatus>
-              <T>
-                <Var>{failedCount}</Var> failed
-              </T>
-            </SectionHeaderStatus>
-          ) : null}
-          {expanded ? null : (
-            <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">
-              {props.rows.length}
-            </span>
+        )}
+        <ChevronDownIcon
+          aria-hidden
+          className={cn(
+            THREAD_DETAILS_PANEL_CHEVRON_CLASS,
+            "transition-transform duration-150 ease-out motion-reduce:transition-none",
+            !expanded && "-rotate-90",
           )}
-          <ChevronDownIcon
-            aria-hidden
-            className={cn(
-              THREAD_DETAILS_PANEL_CHEVRON_CLASS,
-              "transition-transform",
-              !expanded && "-rotate-90",
-            )}
-          />
-        </ThreadDetailsControl>
-      ) : null}
-      {expanded ? (
-        <ThreadLineageRowList
-          hiddenCount={hiddenCount}
-          onShowMore={() => setVisibleCount((count) => count + THREAD_LINEAGE_PAGE_COUNT)}
-        >
-          {props.children(visibleRows)}
-        </ThreadLineageRowList>
-      ) : null}
-    </div>
+        />
+      </ThreadDetailsControl>
+      <CollapsiblePanel animate="list">{list}</CollapsiblePanel>
+    </Collapsible>
   );
 }
 
