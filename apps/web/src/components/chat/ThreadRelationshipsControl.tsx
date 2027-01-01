@@ -156,7 +156,7 @@ function ThreadLineageRowList(props: {
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return;
-    const motion = createSidebarListMotion(list);
+    const motion = createSidebarListMotion(list, list);
     motion.update(false);
     // Only membership and order matter. Ignore ticking timers and the inert exit copies.
     const observer = new MutationObserver((changes) => {
@@ -183,12 +183,13 @@ function ThreadLineageRowList(props: {
   };
   return (
     <>
-      {/* No scroller of its own: the panel scrolls, and a second one cuts rows off. */}
+      {/* Long lists scroll here, so the rest of the panel stays put. ScrollArea's max-height
+          viewport measures badly inside this scrolling panel. */}
       <ul
         ref={listRef}
         tabIndex={-1}
         aria-label={gt`Related threads`}
-        className="relative m-0 list-none p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+        className="agent-list-scroll relative m-0 max-h-[min(21rem,45dvh)] list-none overflow-y-auto overscroll-contain p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       >
         {props.children}
       </ul>
@@ -200,9 +201,15 @@ function ThreadLineageRowList(props: {
           className={`mx-1 my-0.5 flex h-7 w-[calc(100%-0.5rem)] cursor-pointer items-center rounded-md ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS} px-1.5! text-sm font-medium text-muted-foreground/70 hover:bg-black/[0.055] hover:text-foreground/80 dark:hover:bg-white/[0.075]`}
         >
           <PlusIcon aria-hidden className="size-4 shrink-0" />
-          <T>
-            Show <Var>{Math.min(props.hiddenCount, THREAD_LINEAGE_PAGE_COUNT)}</Var> more
-          </T>
+          {props.hiddenCount > THREAD_LINEAGE_PAGE_COUNT ? (
+            <T>
+              Show <Var>{THREAD_LINEAGE_PAGE_COUNT}</Var> of <Var>{props.hiddenCount}</Var> more
+            </T>
+          ) : (
+            <T>
+              Show <Var>{props.hiddenCount}</Var> more
+            </T>
+          )}
         </button>
       ) : null}
     </>
