@@ -13,6 +13,7 @@ import { useLocation, useMatches, useRouter, type AnyRouter } from "@tanstack/re
 import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { isElectron } from "../env";
+import { useNativeTitlebarHeight } from "../lib/windowControlsOverlay";
 import {
   releaseThreadUndoShortcut,
   threadUndoClaimsShortcut,
@@ -46,7 +47,7 @@ import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
 import ThreadSidebar from "./Sidebar";
-import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
+import { SidebarBrandWidthProbe, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
 import type { SidebarRouteReveal } from "./sidebar/routeReveal";
 import {
@@ -448,6 +449,10 @@ export function AppSidebarLayout({
   const [sidebarWidth, setSidebarWidth] = useState(readInitialThreadSidebarWidth);
   // A clamped drag may not change width, so viewport changes need a separate subscription.
   const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth);
+  const nativeTitlebarHeight = useNativeTitlebarHeight();
+  // On desktop the home and history controls belong to the window, even when the sidebar closes.
+  const hasWindowCaption =
+    isElectron && !isMacosDesktop && nativeTitlebarHeight > 0 && viewportWidth >= 768;
   const [brandWidth, setBrandWidth] = useState(0);
   const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
   const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(brandWidth, interfaceFontSize);
@@ -476,7 +481,9 @@ export function AppSidebarLayout({
   } as CSSProperties;
   const threadsLabel = gt`Threads`;
   const sidebarArea = workspaceAreaProps("sidebar", 0, threadsLabel);
-  const threadSidebar = <ThreadSidebar routeReveal={sidebarRouteReveal} />;
+  const threadSidebar = (
+    <ThreadSidebar routeReveal={sidebarRouteReveal} hasWindowCaption={hasWindowCaption} />
+  );
 
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
@@ -490,6 +497,7 @@ export function AppSidebarLayout({
       >
         {showSidebar ? (
           <>
+            {hasWindowCaption ? <SidebarChromeHeader isElectron={isElectron} /> : null}
             <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
             <Sidebar
               side="left"
