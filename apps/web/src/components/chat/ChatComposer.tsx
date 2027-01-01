@@ -1529,20 +1529,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !isComposerFocused &&
     !hasMultilinePrompt &&
     pendingUserInputs.length === 0;
+  // Soft wraps grow between the buttons. Moving the buttons on wrap would change
+  // the available width and leave even a short edit stuck in the expanded layout.
   const wantsStackedComposer =
-    hasMultilinePrompt ||
+    prompt.includes("\n") ||
     composerImages.length > 0 ||
     // From the paste on: waiting for compression to end would move the composer twice.
     preparingComposerImages.length > 0 ||
     composerFiles.length > 0 ||
     (queuedTiles?.length ?? 0) > 0;
-  // Stays stacked until the text is gone: the width it gains would put the text back on one
-  // line, which would unstack it again.
-  const [keepsStackedComposer, setKeepsStackedComposer] = useState(false);
-  if (wantsStackedComposer && !keepsStackedComposer) setKeepsStackedComposer(true);
-  if (!wantsStackedComposer && keepsStackedComposer && prompt === "") {
-    setKeepsStackedComposer(false);
-  }
 
   const composerEditorRef = useRef<ComposerPromptEditorHandle>(null);
   const footerStopRef = useRef<ComposerStopHandle>(null);
@@ -5319,7 +5314,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               !props.resumeCompactionTokens &&
               !providerInputSubmissionError &&
               !composerSubmissionError
-                ? props.newThread || keepsStackedComposer || keys.length > 0
+                ? props.newThread || wantsStackedComposer || keys.length > 0
                   ? "stacked"
                   : "inline"
                 : undefined

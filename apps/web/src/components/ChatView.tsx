@@ -418,7 +418,6 @@ import {
   offersWorkspaceModes,
   resolveEffectiveEnvMode,
   resolveLocalCheckoutBranchMismatch,
-  shouldShowComposerContextStrip,
   shouldShowEnvironmentIndicator,
 } from "./BranchToolbar.logic";
 import {
@@ -2764,16 +2763,16 @@ export default function ChatView(props: ChatViewProps) {
     isGitRepo,
     tracksGitRepositories: worktreeRepositoryChoices.tracksGitRepositories,
   });
+  // Desktop keeps model and permissions in the tray even without a checkout.
+  // On phones they live inside the editor, so only show a tray with content.
   const showComposerContextStrip =
     !embedded &&
-    shouldShowComposerContextStrip({
-      isDraftHeroState,
-      // The row under the composer holds the model and permissions, so it always shows.
-      persistInActiveThreads: true,
-      hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      workspaceModesOffered,
-      showEnvironmentIndicator: showComposerEnvironmentIndicator,
-    });
+    activeProject !== null &&
+    !showProviderSubagentBar &&
+    (!isMobileViewport ||
+      isDraftHeroState ||
+      workspaceModesOffered ||
+      showComposerEnvironmentIndicator);
   const rememberedWorktreeRepositories = useRememberedWorktreeRepositories(activeProject ?? null);
   const sendEnvMode = resolveSendEnvMode({
     requestedEnvMode: envMode,
@@ -4771,7 +4770,7 @@ export default function ChatView(props: ChatViewProps) {
                                   worktreePath={activeThread.worktreePath}
                                   isServerThread={isServerThread}
                                   showGitControls={workspaceModesOffered}
-                                  showBranchControls={isGitRepo}
+                                  showBranchControls={workspaceModesOffered && isGitRepo}
                                   {...(routeKind === "draft" && draftId ? { draftId } : {})}
                                   onEnvModeChange={onEnvModeChangeStable}
                                   startFromOrigin={startFromOrigin}

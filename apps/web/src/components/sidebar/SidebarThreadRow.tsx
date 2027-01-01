@@ -101,7 +101,6 @@ import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import {
   AlarmClockFilledIcon,
   CircleAlertFilledIcon,
-  CircleCheckFilledIcon,
   CircleHelpFilledIcon,
   CloudFilledIcon,
   ShieldAlertFilledIcon,
@@ -312,6 +311,7 @@ const DIMMED_PROJECT_ICON_CLASS_NAME =
 export function SidebarProviderStack(props: {
   thread: SidebarThreadSummary;
   providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntry>;
+  currentOnly?: boolean;
 }) {
   const stack = resolveThreadProviderStack(props.thread);
   const currentInstanceId = stack[stack.length - 1]!;
@@ -333,7 +333,7 @@ export function SidebarProviderStack(props: {
       iconClassName="opacity-80"
     />
   );
-  if (stack.length === 1) {
+  if (props.currentOnly || stack.length === 1) {
     return <span className="inline-flex shrink-0 items-center">{current}</span>;
   }
   return (
@@ -857,7 +857,7 @@ const TOP_STATUS_ICONS = {
   request: UserFilledIcon,
   approval: ShieldAlertFilledIcon,
   failed: CircleAlertFilledIcon,
-  done: CircleCheckFilledIcon,
+  done: CheckIcon,
   woke: AlarmClockFilledIcon,
 } as const;
 
@@ -949,7 +949,7 @@ export function resolveThreadStatusPresentation(
                       ? {
                           label: gt({ context: "thread status" })`Done`,
                           icon: "done" as const,
-                          className: "text-success-foreground",
+                          className: "text-emerald-700 dark:text-emerald-300/90",
                         }
                       : null;
 }
@@ -1601,7 +1601,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ? cn(
                 titleWraps ? "line-clamp-2 break-words whitespace-normal" : "truncate",
                 shouldRecede
-                  ? "text-sidebar-foreground/75 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground"
+                  ? "text-sidebar-foreground/85 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground"
                   : status === "failed" && !isUnread && !isWoke
                     ? "text-sidebar-foreground/95"
                     : "text-sidebar-foreground",
@@ -1860,6 +1860,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     <SidebarProviderStack
       thread={thread}
       providerEntryByInstanceId={props.providerEntryByInstanceId}
+      currentOnly={badgesAsIcons}
     />
   );
   const activityTime = <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />;
@@ -2138,7 +2139,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           : "[contain-intrinsic-size:auto_--spacing(13.5)]"
         : outline
           ? "[contain-intrinsic-size:auto_--spacing(6)]"
-          : "[contain-intrinsic-size:auto_--spacing(9)]",
+          : multiline
+            ? "[contain-intrinsic-size:auto_--spacing(9)]"
+            : "[contain-intrinsic-size:auto_var(--sidebar-thread-height)]",
     );
     // Outline rows show no time, so the hover controls take their own room instead of covering
     // the traits at the end of the line.
@@ -2362,11 +2365,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       />
                     </span>
                   )}
-                  {/* Last, so logos line up with no gap, whatever the width of the time or status. */}
+                  {/* Keep status, time and provider aligned even after a provider switch. */}
                   {multiline || outline || !shows("agents") ? null : (
                     <span
                       aria-hidden
-                      className="inline-flex min-w-4 shrink-0 items-center justify-end"
+                      className="inline-flex w-4 shrink-0 items-center justify-center"
                     >
                       {providerIcon}
                     </span>

@@ -47,12 +47,14 @@ describe("groupInbox", () => {
         thread("c", "read", "g"),
         thread("d", "needs-you", "g"),
         thread("e", "needs-you"),
+        thread("f", "running"),
       ],
       ({ section }) => section,
     );
     expect(sections.map(({ id, threads }) => [id, threads.map((entry) => entry.id)])).toEqual([
       ["needs-you", ["c", "d", "e"]],
       ["done", ["b"]],
+      ["running", ["f"]],
       ["read", ["a"]],
     ]);
   });

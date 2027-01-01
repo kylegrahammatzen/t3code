@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import indexHtml from "../index.html?raw";
 import {
   CUSTOM_THEMES_STORAGE_KEY,
+  GRAPHITE_THEME,
   getThemeColorsForMode,
   invalidateCustomThemes,
   isKnownThemePreference,
@@ -14,10 +15,10 @@ import {
   OCEAN_THEME,
   THEME_APPEARANCE_MODE_STORAGE_KEY,
   THEME_FOLLOW_SYSTEM_STORAGE_KEY,
+  THEME_STORAGE_KEY,
+  THEME_HALVES_STORAGE_KEY,
   toCanonicalThemeColor,
 } from "./themePalette";
-
-const THEME_STORAGE_KEY = "t3code:theme";
 
 const bootScript = (() => {
   const match = indexHtml.match(/<script>([\s\S]*?)<\/script>/);
@@ -199,9 +200,33 @@ describe("index.html boot script", () => {
     expect(boot.isDark).toBe(runtimeResolvedAppearance(storage, prefersDark) === "dark");
   });
 
+  it("keeps the desktop mode while giving Graphite its own palette and mix", () => {
+    const storage = {
+      "t3code:theme": "dark",
+      "t3code:theme-halves:v1": JSON.stringify({ dark: "iris" }),
+    };
+    expect(runBootScript({ storage, prefersDark: false })).toMatchObject({
+      themeId: "graphite",
+      isDark: true,
+    });
+    expect(
+      runBootScript({
+        storage: { ...storage, [THEME_HALVES_STORAGE_KEY]: JSON.stringify({ dark: "ocean" }) },
+        prefersDark: false,
+      }).themeId,
+    ).toBe("ocean");
+  });
+
   it("keeps every built-in boot splash in sync with the real palettes", () => {
-    for (const theme of [T3_CHAT_THEME, GROVE_THEME, OCEAN_THEME, EMBER_THEME, IRIS_THEME]) {
-      expect(theme.appearance).toBe("light");
+    for (const theme of [
+      GRAPHITE_THEME,
+      T3_CHAT_THEME,
+      GROVE_THEME,
+      OCEAN_THEME,
+      EMBER_THEME,
+      IRIS_THEME,
+    ]) {
+      expect(theme.appearance).toBe(theme === GRAPHITE_THEME ? "dark" : "light");
       for (const mode of ["light", "dark"] as const) {
         const colors = getThemeColorsForMode(theme, mode);
         expect(colors).not.toBeNull();

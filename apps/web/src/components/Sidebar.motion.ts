@@ -13,10 +13,13 @@ type RowPosition = {
   section: string | undefined;
 };
 
-// Starting or finishing a run can carry a row across the whole list, so it fades out at its old
-// place and in at its new one instead of sliding.
-const crossesWorking = (from: RowPosition, to: RowPosition) =>
-  from.section !== to.section && (from.section === "working" || to.section === "working");
+// A shelf change can span the whole list. Fade at both ends without crossing other titles.
+const crossesShelf = (from: RowPosition, to: RowPosition) =>
+  from.section !== to.section &&
+  (from.section === "working" ||
+    to.section === "working" ||
+    from.section === "settled" ||
+    to.section === "settled");
 
 function progress(animation: Animation) {
   return animation.playState === "finished"
@@ -118,10 +121,11 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     const entry = entering.get(node);
     const from = entry ? entry.from + (1 - entry.from) * progress(entry.animation) : 1;
     const animation = clone.animate(
-      [
-        { opacity: from, transform: "translateY(0px)" },
-        { opacity: 0, transform: `translateY(${travel}px)` },
-      ],
+      {
+        // Finish fading before the next title slides into this row.
+        opacity: position.section === "settled" ? [from, 0, 0] : [from, 0],
+        transform: ["translateY(0px)", `translateY(${travel}px)`],
+      },
       motionTiming,
     );
     exiting.set(clone, { animation, from, id: rowId(node) });
@@ -213,14 +217,18 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       );
       // Rows that fade out and back in instead of moving.
       const crossed = new Set<HTMLElement>();
+      let leavingSettled = false;
       let fadeCount = 0;
       if (positions !== null) {
         for (const [node, position] of positions) {
           const nextPosition = next.get(node);
-          if (nextPosition !== undefined && crossesWorking(position, nextPosition)) {
+          if (nextPosition !== undefined && crossesShelf(position, nextPosition)) {
             crossed.add(node);
           }
-          if ((!nextPosition || crossed.has(node)) && position.height > 0) fadeCount++;
+          if ((!nextPosition || crossed.has(node)) && position.height > 0) {
+            fadeCount++;
+            if (position.section === "settled") leavingSettled = true;
+          }
         }
         for (const [node, position] of next) {
           if ((!positions.has(node) || crossed.has(node)) && position.height > 0) fadeCount++;
@@ -316,14 +324,24 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
                 (n) => positions!.has(n) && !crossed.has(n),
               );
               const from = resumed.get(node) ?? 0;
+              // A replacement at the page boundary follows Show more. The button
+              // stays put on deletion but moves down when Recent gains a row.
+              const following = nextOrder[index + 1];
               const travel =
-                (delta === undefined ? -rowTravel(position.height) : delta) * (1 - from);
+                leavingSettled && position.section === "settled" && following
+                  ? (movedDelta.get(following) ?? 0)
+                  : (delta === undefined ? -rowTravel(position.height) : delta) * (1 - from);
               if (!passesViewport(position.top, travel, position.height)) continue;
               const animation = node.animate(
-                [
-                  { opacity: from, transform: `translateY(${travel}px)` },
-                  { opacity: 1, transform: "translateY(0px)" },
-                ],
+                {
+                  // Let the outgoing title clear the space before revealing its replacement.
+                  opacity:
+                    leavingSettled &&
+                    (position.section === "active" || position.section === "settled")
+                      ? [from, from, 1]
+                      : [from, 1],
+                  transform: [`translateY(${travel}px)`, "translateY(0px)"],
+                },
                 motionTiming,
               );
               entering.set(node, { animation, travel, from });

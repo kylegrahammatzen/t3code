@@ -36,14 +36,15 @@ export function needsAnswer(thread: {
   );
 }
 
-export type InboxSection = "needs-you" | "done" | "read";
+export type InboxSection = "needs-you" | "done" | "running" | "read";
 export const INBOX_SECTIONS: ReadonlyArray<{
   readonly id: InboxSection;
   readonly title: string | Msg;
 }> = [
   { id: "needs-you", title: msg({ context: "sidebar section" })`Needs you` },
   { id: "done", title: msg({ context: "sidebar section" })`Done` },
-  { id: "read", title: msg({ context: "sidebar section" })`Already read` },
+  { id: "running", title: msg({ context: "sidebar section" })`Running` },
+  { id: "read", title: msg({ context: "sidebar section" })`Recent` },
 ];
 
 /** Sorts threads by urgency. A group stays whole, in the place of its most urgent thread. */
@@ -53,17 +54,20 @@ export function groupInbox<
   threads: ReadonlyArray<Thread>,
   sectionOf: (thread: Thread) => InboxSection,
 ): ReadonlyArray<{ readonly id: InboxSection; readonly threads: ReadonlyArray<Thread> }> {
-  const rankOf = (thread: Thread) => INBOX_SECTIONS.findIndex(({ id }) => id === sectionOf(thread));
   const groupRanks = new Map<string, number>();
-  for (const thread of threads) {
-    if (!thread.group) continue;
-    const rank = groupRanks.get(thread.group.id) ?? INBOX_SECTIONS.length;
-    groupRanks.set(thread.group.id, Math.min(rankOf(thread), rank));
+  const ranks = threads.map((thread) => {
+    const section = sectionOf(thread);
+    const rank = INBOX_SECTIONS.findIndex(({ id }) => id === section);
+    if (thread.group) {
+      const id = thread.group.id;
+      groupRanks.set(id, Math.min(rank, groupRanks.get(id) ?? rank));
+    }
+    return rank;
+  });
+  const sections = INBOX_SECTIONS.map(({ id }) => ({ id, threads: [] as Thread[] }));
+  for (const [index, thread] of threads.entries()) {
+    const rank = thread.group ? groupRanks.get(thread.group.id)! : ranks[index]!;
+    sections[rank]!.threads.push(thread);
   }
-  return INBOX_SECTIONS.map(({ id }, index) => ({
-    id,
-    threads: threads.filter(
-      (thread) => (thread.group ? groupRanks.get(thread.group.id) : rankOf(thread)) === index,
-    ),
-  }));
+  return sections;
 }

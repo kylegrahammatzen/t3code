@@ -4,17 +4,21 @@ This branch builds a custom frontend for **T3 Code 0.1.19-nightly.20261231.7085*
 
 ## Use the build
 
-1. Check the version in **About T3 Code**. Pick a branch built from the same release.
+1. Check the version in **About T3 Code**. Use [custom-frontend-v0.1.18](https://github.com/kylegrahammatzen/t3code/tree/custom-frontend-v0.1.18) for 0.1.18 or [custom-frontend](https://github.com/kylegrahammatzen/t3code/tree/custom-frontend) for 0.1.19-nightly.20261231.7085. The fork’s default `main` branch tracks upstream.
 2. From the repository root, follow [first checkout](../../docs/operations/00_development.md#first-checkout) and run `vp i`. In `apps/web`, run `vp build`. Leave `VITE_HTTP_URL` and `VITE_WS_URL` unset.
 3. Save any unsent work. In T3 Code, choose **View → Use Custom Frontend…**. On Windows and Linux, press **Alt** to show the menu.
 4. Choose the absolute path of the `apps/web/dist` folder containing `index.html`. Select **Trust and Use** only for code you trust with your desktop permissions. The window reloads.
+
+T3 watches the selected folder and reloads when a build replaces `index.html`. To pick up new commits, update the matching branch and rebuild the same folder. For live editing, use `vp build --watch` in `apps/web`. You can also point the menu at a local Vite URL.
 
 Choose **View → Restore Bundled Frontend** to switch back. The desktop menu remains available if the custom frontend fails to load. See [custom frontends on desktop](../../docs/user/custom-frontends.md) for live editing and recovery.
 
 ## Appearance and usage
 
 - The sidebar switches between **Inbox** and **Projects**. Its toggle moves with the chat frame. The terminal, thread details, and right panel have their own controls.
-- Graphite follows light and dark mode when no palette is selected. If you already have a theme, select **Graphite** under **Settings → Appearance** to try the matching colors. The panel animation setting and the system’s reduced motion preference still apply.
+- Graphite starts with its own palette and keeps your light, dark, or system mode. You can choose another palette under **Settings → Appearance**. The bundled frontend keeps its own palette selection.
+- The model and permissions sit below the prompt. **No project** threads omit checkout, branch, and Git changes. Open a thread in a repository to use those controls.
+- **Done** shows unread completions. A follow-up moves the chat straight to **Running**, or to T3’s **Working** section if enabled. Read, idle chats appear under **Recent**. The small ticket beside a title opens linked issues. To reorder a details card such as **Lineage**, drag from the center of its top edge.
 - **Settings → Appearance → Usage charts** controls the new-thread cards. They share the checkout row’s width. The layout shows only complete rows and leaves room for composer notices. Select a card to open **Usage**.
 - Limit charts use reported daily or longer windows from up to two providers. The frontend records readings locally as they arrive, up to 800 per account window over 16 days. Dotted projections estimate future use from the current pace. Hover for values and dates.
 - Activity and token charts use T3 Code’s existing usage data and access permissions. They appear when there is activity and enough room below the composer. A fresh installation may have little history.

@@ -107,7 +107,10 @@ const IRIS_THEME_ID = "iris" as const;
 export const CUSTOM_THEMES_STORAGE_KEY = "t3code:themes:v1";
 export const THEME_FOLLOW_SYSTEM_STORAGE_KEY = "t3code:theme-follow-system";
 export const THEME_APPEARANCE_MODE_STORAGE_KEY = "t3code:theme-appearance-mode";
-export const THEME_HALVES_STORAGE_KEY = "t3code:theme-halves:v1";
+// The desktop serves both frontends on the same origin. Share the theme library
+// and appearance mode, but keep the palette and its per-mode choices local to Graphite.
+export const THEME_STORAGE_KEY = "t3code:graphite:theme";
+export const THEME_HALVES_STORAGE_KEY = "t3code:graphite:theme-halves:v1";
 const ENVIRONMENT_THEMES_STORAGE_KEY = "t3code:environment-themes:v1";
 
 const LEGACY_T3_CHAT_DARK_THEME_ID = "t3-chat-dark";

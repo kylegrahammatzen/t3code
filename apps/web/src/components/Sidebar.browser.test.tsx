@@ -359,6 +359,71 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
 }
 
 describe("sidebar render isolation", () => {
+  it("moves the selected Done chat to Running as soon as another run begins", async () => {
+    using stack = new DisposableStack();
+    const settings = getClientSettings();
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
+    stack.defer(() => __setClientSettingsForTests(settings));
+    const proj = project("active");
+    const finished = {
+      ...threadShell(proj.id, 98),
+      lastVisitedAt: "2026-01-01T00:00:00.000Z",
+      latestRun: {
+        runId: RunId.make("first"),
+        status: "completed" as const,
+        requestedAt: "2026-01-01T00:00:00.000Z",
+        startedAt: "2026-01-01T00:00:00.000Z",
+        completedAt: "2026-01-01T00:01:00.000Z",
+        assistantMessageId: null,
+      },
+      runtime: null,
+    };
+    const threadRef = scopeThreadRef(finished.environmentId, finished.id);
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef });
+    vi.mocked(useQuietThreadShells).mockReturnValue([finished]);
+    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([proj.environmentId]));
+    stack.defer(() => {
+      vi.mocked(useProjects).mockReset();
+      vi.mocked(useThreadRouteTarget).mockReset();
+      vi.mocked(useQuietThreadShells).mockReset();
+      vi.mocked(useServerConfigEnvironmentIds).mockReset();
+    });
+    const ui = () => (
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>
+    );
+    await using screen = await render(ui());
+    const heading = () =>
+      screen.container
+        .querySelector('li:not([inert]) > [data-sidebar-row^="shelf:"][aria-expanded]')
+        ?.getAttribute("data-sidebar-row");
+    await expect.poll(heading).toBe("shelf:done");
+    // The old completion may still be present when the new runtime arrives.
+    const working = {
+      ...finished,
+      runtime: {
+        status: "running" as const,
+        activeRunId: RunId.make("second"),
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerName: "codex",
+        lastError: null,
+        updatedAt: "2026-01-01T00:02:00.000Z",
+      },
+    };
+    for (const [thread, section] of [
+      [working, "running"],
+      [{ ...working, hasPendingApprovals: true }, "needs-you"],
+      [{ ...working, lastVisitedAt: working.runtime.updatedAt }, "running"],
+      [{ ...finished, lastVisitedAt: working.runtime.updatedAt }, "read"],
+    ] as const) {
+      vi.mocked(useQuietThreadShells).mockReturnValue([thread]);
+      await screen.rerender(ui());
+      await expect.poll(heading).toBe(`shelf:${section}`);
+    }
+  });
+
   // regression: #33100 Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
   it("does not re-render thread rows when a quick Mod shortcut opens and focuses the terminal", async () => {
     using stack = new DisposableStack();
@@ -1003,6 +1068,66 @@ describe("sidebar rename", () => {
 });
 
 describe("sidebar settled pagination", () => {
+  it("shows the final settled thread inline when deleting down through a page boundary", async () => {
+    using stack = new DisposableStack();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    const activeProject = project("active");
+    const threads = Array.from({ length: 12 }, (_, index) =>
+      makeThreadFixture({
+        environmentId: activeProject.environmentId,
+        projectId: activeProject.id,
+        id: ThreadId.make(`settled-${index}`),
+        title: `Settled thread ${index}`,
+        settledOverride: "settled",
+        settledAt: new Date(Date.UTC(2026, 0, 1, 0, 12 - index)).toISOString(),
+      }),
+    );
+    vi.mocked(useProjects).mockReturnValue([activeProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(
+      new Set([activeProject.environmentId]),
+    );
+    stack.defer(() => vi.mocked(useQuietThreadShells).mockReset());
+    stack.defer(() => vi.mocked(useProjects).mockReset());
+    stack.defer(() => vi.mocked(useServerConfigEnvironmentIds).mockReset());
+    const ui = () => (
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>
+    );
+    await using screen = await render(ui());
+    const shelf = screen.container.querySelector<HTMLElement>(
+      '[data-sidebar-row="shelf:settled"]',
+    )!;
+    if (shelf.getAttribute("aria-expanded") === "false") await act(() => shelf.click());
+    const rows = () =>
+      screen.container.querySelectorAll<HTMLElement>(
+        '[data-thread-item] [data-sidebar-parent="shelf:settled"][data-sidebar-row]',
+      );
+    const more = () =>
+      screen.container.querySelector<HTMLButtonElement>(
+        'li:not([inert]) > [data-sidebar-row="settled:more"]',
+      );
+    await expect.poll(() => rows().length).toBe(10);
+    expect(more()?.textContent).toBe("Show 2 more");
+    const last = rows()[9]!.getBoundingClientRect();
+    const button = more()!.getBoundingClientRect();
+    expect(button.height).toBe(last.height);
+    expect(button.top - last.bottom).toBe(last.top - rows()[8]!.getBoundingClientRect().bottom);
+
+    // Removing the last visible row leaves 11 threads. Reveal both rows from the tail.
+    const afterRemoval = threads.filter((_, index) => index !== 9);
+    for (const count of [11, 10, 1, 0]) {
+      vi.mocked(useQuietThreadShells).mockReturnValue(afterRemoval.slice(0, count));
+      await screen.rerender(ui());
+      await expect.poll(() => rows().length).toBe(count);
+      expect(more()).toBeNull();
+    }
+  });
+
   it("retries a failed page without revealing another one", async () => {
     // Threads below `loaded` are listed; a page past them fails while `failing` is set.
     let loaded = 0;

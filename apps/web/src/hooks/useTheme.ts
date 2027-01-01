@@ -21,6 +21,7 @@ import {
   THEME_APPEARANCE_MODE_STORAGE_KEY,
   THEME_FOLLOW_SYSTEM_STORAGE_KEY,
   THEME_HALVES_STORAGE_KEY,
+  THEME_STORAGE_KEY as STORAGE_KEY,
   ThemePreference,
   type ThemeAppearance,
   type ThemeHalves,
@@ -39,10 +40,9 @@ type ThemeSnapshot = {
 
 type DesktopThemeBridge = Pick<DesktopBridge, "setTheme">;
 
-const STORAGE_KEY = "t3code:theme";
 const MEDIA_QUERY = "(prefers-color-scheme: dark)";
 const DEFAULT_THEME_SNAPSHOT: ThemeSnapshot = {
-  theme: "system",
+  theme: GRAPHITE_THEME.id,
   resolvedTheme: "light",
   systemDark: false,
   followSystem: true,
@@ -169,6 +169,11 @@ export function readAppearanceModePreference(
     try {
       const raw = window.localStorage.getItem(THEME_APPEARANCE_MODE_STORAGE_KEY);
       if (isThemePreferenceMode(raw)) return raw;
+      if (theme === GRAPHITE_THEME.id) {
+        // Older desktop installs stored the mode in the bundled palette key.
+        const legacy = window.localStorage.getItem("t3code:theme");
+        theme = isThemePreferenceMode(legacy) ? legacy : "system";
+      }
     } catch {
       onReadFailure?.();
     }
@@ -419,21 +424,6 @@ function readSnapshot({
   const followSystem = appearanceMode === "system";
   const systemDark = followSystem ? getSystemDark() : false;
   const themeHalves = readStoredThemeHalves(onReadFailure);
-
-  // Keep the user's mode and saved palettes. With no selection, paint Graphite without
-  // writing a theme id that the bundled frontend cannot read.
-  if (theme === "system" && themeHalves === null && typeof window !== "undefined") {
-    try {
-      if (
-        window.localStorage.getItem(STORAGE_KEY) === null &&
-        window.localStorage.getItem(THEME_HALVES_STORAGE_KEY) === null
-      ) {
-        theme = GRAPHITE_THEME.id;
-      }
-    } catch {
-      onReadFailure?.();
-    }
-  }
 
   const resolvedTheme = resolveThemeAppearance(
     theme,

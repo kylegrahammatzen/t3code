@@ -29,7 +29,7 @@ import type {
   ThreadPullRequestLink,
 } from "@t3tools/contracts/threadPullRequest";
 import { mSource, msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
-import { FolderGit2Icon, TerminalIcon } from "lucide-react";
+import { FolderGit2Icon, TerminalIcon, TicketIcon } from "lucide-react";
 import type { MessageResolver } from "../i18n/messages";
 import {
   useEnvironmentLabel,
@@ -825,8 +825,10 @@ export function ThreadLinkedIssueBadgeControl({
   return (
     <ThreadLinkBadge
       control={control}
-      Icon={issueStatus?.Icon ?? IssueGlyph.issue}
-      toneClassName={issueStatus?.toneClassName ?? "text-muted-foreground"}
+      Icon={iconOnly ? TicketIcon : (issueStatus?.Icon ?? IssueGlyph.issue)}
+      toneClassName={
+        iconOnly ? "text-icon-muted" : (issueStatus?.toneClassName ?? "text-muted-foreground")
+      }
       text={issueCount === 1 ? firstIssue.displayKey.replace(/^#/, "") : `+${issueCount}`}
       capText={false}
       side={side}
