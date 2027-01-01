@@ -301,6 +301,52 @@ it("uses Inbox motion when a running agent moves into Previous agents", async ()
   await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
 });
 
+it("groups agents like the sidebar, with the status before the provider", async () => {
+  setup();
+  const projection = makeThreadProjectionFixture();
+  const running = {
+    ...makeLineageAgent(projection, "Headwear", "running"),
+    startedAt: projection.thread.updatedAt,
+  };
+  state.projection = {
+    ...projection,
+    subagents: [running, makeLineageAgent(projection, "Palettes", "completed")],
+  };
+  await using screen = await render(
+    <div style={{ width: 280 }}>
+      <ThreadRelationshipsPanel
+        environmentId={environmentId}
+        threadId={projection.thread.id}
+        showLineage
+        showSideChats
+      />
+    </div>,
+  );
+  const live = screen.getByRole("button", { name: /^Headwear/ });
+  const done = screen.getByRole("button", { name: /^Palettes/ });
+  const center = (element: Element) => {
+    const { left, width } = element.getBoundingClientRect();
+    return left + width / 2;
+  };
+  const parts = [live, done].map((row) => {
+    const status = row.element().querySelector("[data-agent-status]")!;
+    return { status: center(status), provider: center(status.nextElementSibling!) };
+  });
+  expect(parts[0]!.status).toBeLessThan(parts[0]!.provider);
+  expect(parts[1]).toEqual(parts[0]);
+  const stop = screen.getByRole("button", { name: "Stop subagent Headwear" });
+  expect(center(stop.element())).toBeCloseTo(parts[0]!.status, 0);
+
+  const heading = screen.getByRole("button", { name: "Running 1" });
+  expect(center(heading.element().querySelector("svg")!)).toBeCloseTo(parts[0]!.provider, 0);
+  await heading.click();
+  await expect.element(heading).toHaveAttribute("aria-expanded", "false");
+  await expect.element(live).not.toBeInTheDocument();
+  await expect.element(done).toBeVisible();
+  await heading.click();
+  await expect.element(live).toBeVisible();
+});
+
 it("opens an idle child beside the thread, and in its place with the modifier", async () => {
   setup();
   const projection = makeThreadProjectionFixture();
@@ -424,7 +470,8 @@ it("shows a queued follow-up to a linked-environment thread in that thread's one
       showSideChats
     />,
   );
-  await expect.element(screen.getByText("Lineage 1 running")).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "Lineage", exact: true })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Running 1" })).toBeVisible();
   // Completed attempts for the same remote thread must not duplicate the active row.
   expect(screen.getByRole("button", { name: /Remote work/ }).all()).toHaveLength(1);
 });

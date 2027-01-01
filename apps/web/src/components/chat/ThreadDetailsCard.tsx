@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { ScrollArea } from "../ui/scroll-area";
 import { cn } from "../../lib/utils";
@@ -18,6 +19,7 @@ import {
   THREAD_DETAILS_CARD_GAP,
   resolveThreadDetailsCardDensity,
 } from "./threadDetailsCardLayout";
+import { useDetailsSlide } from "./useDetailsSlide";
 import { observeResize } from "../../lib/observeResize";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { useOwnerWindow } from "../../lib/ownerWindow";
@@ -80,6 +82,11 @@ export function ThreadDetailsCard({
   const inlineOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "inline"),
   );
+  const { ref: inlineRef, slide } = useDetailsSlide<HTMLElement>({
+    threadKey: scopedThreadKey(threadRef),
+    open: inlineOpen,
+    docked: placement !== null,
+  });
   const popoverOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "popover"),
   );
@@ -172,8 +179,10 @@ export function ThreadDetailsCard({
     </div>
   );
   const inlineCard =
-    placement && inlineOpen ? (
+    placement && (inlineOpen || slide === "closing") ? (
       <aside
+        ref={inlineRef}
+        inert={!inlineOpen}
         {...detailsArea}
         data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
         // It sits on the window frame beside the chat's card. The stylesheet sets where it starts.
@@ -185,6 +194,7 @@ export function ThreadDetailsCard({
         }}
         data-density={density}
         data-thread-details-panel="inline"
+        data-details-slide={slide ?? undefined}
       >
         {card}
       </aside>

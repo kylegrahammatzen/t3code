@@ -13,6 +13,17 @@
 
 /* Base UI writes these on every scroll step. It stops their inheritance in other engines, but in
    WebKit each step restyled all content. Only the viewport itself reads them. */
+/* Typed so the docked details can slide: the chat's card and text follow these as they change. */
+@property --chat-dock-width {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --chat-lane-inset-end {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 0px;
+}
 @property --scroll-area-overflow-x-start {
   syntax: "<length>";
   inherits: false;
@@ -3171,7 +3182,13 @@ code {
     --thread-details-heading-height: var(--workspace-topbar-height);
   }
 
-  [data-workspace-cards]:has(> [data-thread-details-panel="inline"])
+  [data-workspace-cards]
+    > [data-preview-panel-mode="inline"][data-preview-panel-maximized="false"] {
+    right: 0;
+  }
+  [data-workspace-cards]:has(
+      > [data-thread-details-panel="inline"]:not([data-details-slide="closing"])
+    )
     > [data-preview-panel-mode="inline"][data-preview-panel-maximized="false"] {
     right: var(--thread-details-panel-width);
   }
@@ -3191,6 +3208,35 @@ code {
 
     @starting-style {
       opacity: 0;
+    }
+  }
+
+  /* Toggled details slide past the window's edge like the sidebar, and the chat follows them. */
+  [data-panel-animations="true"] {
+    & [data-chat-column][data-details-slide] {
+      transition: --chat-dock-width var(--panel-animation-duration) cubic-bezier(0.32, 0.72, 0, 1);
+
+      & [data-chat-canvas] {
+        transition: --chat-lane-inset-end var(--panel-animation-duration)
+          cubic-bezier(0.32, 0.72, 0, 1);
+      }
+    }
+    &
+      [data-workspace-cards]:has(> [data-thread-details-panel="inline"][data-details-slide])
+      > [data-preview-panel-mode="inline"] {
+      transition: right var(--panel-animation-duration) cubic-bezier(0.32, 0.72, 0, 1) !important;
+    }
+    & [data-thread-details-panel="inline"][data-details-slide] {
+      transition: transform var(--panel-animation-duration) cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    & [data-thread-details-panel="inline"][data-details-slide="closing"] {
+      transform: translateX(100%);
+    }
+    & [data-thread-details-panel="inline"][data-details-slide="opening"] {
+      @starting-style {
+        opacity: 1;
+        transform: translateX(100%);
+      }
     }
   }
 

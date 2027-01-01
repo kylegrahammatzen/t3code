@@ -5,7 +5,7 @@ import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { createSidebarListMotion } from "../Sidebar.motion";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { SectionHeaderStatus } from "../ui/collapsible-section-header";
+import { CollapsibleSectionHeader, SectionHeaderStatus } from "../ui/collapsible-section-header";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -52,7 +52,6 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   ArrowRightIcon,
   BotIcon,
-  ChevronDownIcon,
   CornerLeftUpIcon,
   GitForkIcon,
   MessagesSquareIcon,
@@ -103,7 +102,11 @@ import { orchestrationEnvironment, threadTitlesRead } from "../../state/orchestr
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
 import { AgentElapsed } from "./AgentElapsed";
-import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
+import {
+  ThreadAgentRowEnd,
+  ThreadRelationshipIcon,
+  threadRelationshipStatusLabel,
+} from "./ThreadRelationshipIcon";
 import { ThreadLineageWorkflowRow } from "./ThreadLineageWorkflowRow";
 import { reconcileProjectedSubagent } from "./threadSubagentsPanel.logic";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
@@ -123,12 +126,8 @@ import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/to
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
 import { Spinner } from "../ui/spinner";
-import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import {
-  THREAD_DETAILS_PANEL_CHEVRON_CLASS,
-  THREAD_DETAILS_PANEL_ICON_CLASS,
-  THREAD_DETAILS_PANEL_LABEL_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
   THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
@@ -247,36 +246,36 @@ function ThreadLineageGroup<Row extends LineageRow>(props: {
   );
   if (!props.label) return <div>{list}</div>;
   return (
-    <Collapsible open={expanded} onOpenChange={props.onExpandedChange ?? setUncontrolledExpanded}>
-      <ThreadDetailsControl
-        render={<CollapsibleTrigger />}
-        className="scale-none! transition-shadow"
-      >
-        <BotIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
-        <span className={cn(THREAD_DETAILS_PANEL_LABEL_CLASS, "min-w-0 flex-1 truncate")}>
+    <Collapsible
+      className="not-first:mt-2"
+      open={expanded}
+      onOpenChange={props.onExpandedChange ?? setUncontrolledExpanded}
+    >
+      {/* Lines the label up with the rows' titles and the chevron with their provider icons. */}
+      <div className="px-0.75">
+        <CollapsibleTrigger
+          render={
+            <CollapsibleSectionHeader
+              dense
+              expanded={expanded}
+              accessory={
+                <>
+                  {failedCount > 0 ? (
+                    <SectionHeaderStatus>
+                      <T>
+                        <Var>{failedCount}</Var> failed
+                      </T>
+                    </SectionHeaderStatus>
+                  ) : null}
+                  <span className="shrink-0 font-normal tabular-nums">{props.rows.length}</span>
+                </>
+              }
+            />
+          }
+        >
           {props.label}
-        </span>
-        {failedCount > 0 ? (
-          <SectionHeaderStatus>
-            <T>
-              <Var>{failedCount}</Var> failed
-            </T>
-          </SectionHeaderStatus>
-        ) : null}
-        {expanded ? null : (
-          <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">
-            {props.rows.length}
-          </span>
-        )}
-        <ChevronDownIcon
-          aria-hidden
-          className={cn(
-            THREAD_DETAILS_PANEL_CHEVRON_CLASS,
-            "transition-transform duration-150 ease-out motion-reduce:transition-none",
-            !expanded && "-rotate-90",
-          )}
-        />
-      </ThreadDetailsControl>
+        </CollapsibleTrigger>
+      </div>
       <CollapsiblePanel animate="list">{list}</CollapsiblePanel>
     </Collapsible>
   );
@@ -409,14 +408,6 @@ function RemoteSubagentRow(props: {
             />
           }
         >
-          <ThreadRelationshipIcon
-            // The task's own driver here is only a "remote" label.
-            driver={props.provider?.driver}
-            provider={props.provider}
-            anyInstanceBadge={props.anyInstanceBadge}
-            fallbackIcon={BotIcon}
-            status={status}
-          />
           <span className="min-w-0 flex-1">
             <span
               className="block truncate text-left text-sm font-medium leading-4 text-foreground/85"
@@ -442,6 +433,14 @@ function RemoteSubagentRow(props: {
               )}
             </span>
           </span>
+          <ThreadAgentRowEnd
+            // The task's own driver here is only a "remote" label.
+            driver={props.provider?.driver}
+            provider={props.provider}
+            anyInstanceBadge={props.anyInstanceBadge}
+            fallbackIcon={BotIcon}
+            status={status}
+          />
         </TooltipTrigger>
         <TooltipPopup side="left">
           <LineageTooltipContent
@@ -818,7 +817,12 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     expanded: boolean;
   }> = [
     { id: "related", label: null, rows: related, expanded: true },
-    { id: "active", label: null, rows: [...active, ...remoteActive], expanded: true },
+    {
+      id: "active",
+      label: gt({ context: "agent status" })`Running`,
+      rows: [...active, ...remoteActive],
+      expanded: true,
+    },
     {
       id: "previous",
       label: gt`Previous agents`,
@@ -835,6 +839,8 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     ).length ?? 0) +
     active.filter(({ edge }) => edge.status === "running").length +
     remoteActive.filter(({ remote }) => remote.status === "running").length;
+
+  const agentRowCount = active.length + remoteActive.length;
 
   // A linked environment's agent may have delegated this thread from there.
   const delegatedFrom = currentThread?.delegatedFrom;
@@ -979,6 +985,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     const isSubagent = edge.kind === "subagent";
     const isMergeTarget = threadId === mergeTargetThreadId;
     const isParent = isParentThreadRelationship(edge, props.threadId);
+    const isAgentRow = isSubagent && !isParent;
     const rowStatus =
       (isParent && threadId === parentRef?.threadId
         ? (node?.thread?.activityRunStatus ?? parentNativeStatus)
@@ -991,7 +998,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
           ? MessagesSquareIcon
           : GitForkIcon;
 
-    const projectedAgent = isSubagent && !isParent ? subagentsByThreadId.get(threadId) : undefined;
+    const projectedAgent = isAgentRow ? subagentsByThreadId.get(threadId) : undefined;
     const workflowGroup =
       projectedAgent === undefined ? undefined : workflowGroupsById.get(projectedAgent.id);
     const agent = workflowGroup
@@ -1029,14 +1036,15 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       workflowGroup?.workflow.status === "running" &&
       agent?.origin === "provider_native" &&
       providerDriver === "claudeAgent";
-    const trailingVisibilityClass = (workflowGroup ? canStopWorkflow : canStop)
+    // The Stop button takes the place of the status.
+    const stoppableStatusClass = (workflowGroup ? canStopWorkflow : canStop)
       ? "group-hover:opacity-0 group-focus-within:opacity-0 pointer-coarse:opacity-0 [@media(hover:none)]:opacity-0"
-      : "";
+      : undefined;
     const project = projects.find((project) => project.id === childThread?.projectId);
     const isSideChat = node?.thread?.lineage.sideChat === true && !isParent;
     const hint = relationshipHint(edge, props.threadId, isSideChat, m);
     const openProps =
-      isSideChat || (isSubagent && !isParent)
+      isSideChat || isAgentRow
         ? trigger((intent) => openSideThreadRow(threadId, intent))
         : { onClick: () => openThread(threadId) };
     const RelationshipPopup = agent ? ThreadHoverCardPopup : TooltipPopup;
@@ -1064,13 +1072,14 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     );
     const relationshipContent = (
       <>
-        <ThreadRelationshipIcon
-          driver={isSubagent && !isParent ? providerDriver : undefined}
-          provider={provider}
-          providerEntries={providerEntries}
-          fallbackIcon={RelationshipIcon}
-          status={rowStatus}
-        />
+        {isAgentRow ? null : (
+          <ThreadRelationshipIcon
+            provider={provider}
+            providerEntries={providerEntries}
+            fallbackIcon={RelationshipIcon}
+            status={rowStatus}
+          />
+        )}
         <span className="min-w-0 flex-1">
           <span
             className="block truncate text-left text-sm font-medium leading-4 text-foreground/85"
@@ -1082,25 +1091,31 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
         {agent ? null : (
           <ArrowRightIcon className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
         )}
-        {agent &&
-        !failed &&
-        !parked &&
-        (deriveSubagentElapsedMs(agent, 0) !== null || canStopWorkflow) ? (
-          <span
-            className={`shrink-0 text-2xs font-normal tabular-nums text-muted-foreground ${canStopWorkflow ? "min-w-6 text-end" : ""} ${trailingVisibilityClass}`}
-          >
+        {agent && !failed && !parked && deriveSubagentElapsedMs(agent, 0) !== null ? (
+          <span className="shrink-0 text-2xs font-normal tabular-nums text-muted-foreground">
             <AgentElapsed agent={agent} compact />
+            <span className="sr-only"> {threadRelationshipStatusLabel(rowStatus, m)}</span>
           </span>
         ) : !isMergeTarget ? (
           <span
             className={
               workflowGroup
                 ? "sr-only"
-                : `shrink-0 text-2xs ${failed ? "text-destructive" : "text-muted-foreground"} ${trailingVisibilityClass}`
+                : `shrink-0 text-2xs ${failed ? "text-destructive" : "text-muted-foreground"}`
             }
           >
             {threadRelationshipStatusLabel(parked ? "waiting" : rowStatus, m)}
           </span>
+        ) : null}
+        {isAgentRow ? (
+          <ThreadAgentRowEnd
+            driver={providerDriver}
+            provider={provider}
+            providerEntries={providerEntries}
+            fallbackIcon={RelationshipIcon}
+            status={parked ? "waiting" : rowStatus}
+            statusClassName={stoppableStatusClass}
+          />
         ) : null}
       </>
     );
@@ -1202,7 +1217,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
           relationshipLink
         )}
         {canStop && agent ? (
-          <div className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
+          <div className="pointer-events-none absolute right-7.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
             <SharedTooltipTrigger
               render={
                 <ThreadDetailsControl
@@ -1245,7 +1260,8 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
         <ThreadDetailsSection
           headingId="thread-details-lineage-heading"
           title={
-            runningCount > 0
+            // The Running group counts its own rows, so the heading counts only agents without one.
+            runningCount > 0 && agentRowCount === 0
               ? gt`Lineage ${{ runningCount }} running`
               : gt({ context: "thread details section: parent and child agents" })`Lineage`
           }

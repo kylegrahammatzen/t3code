@@ -138,6 +138,44 @@ it("keeps Environment outside the right panel until the details collapse", async
   expect(panel.getBoundingClientRect().right).toBe(edge);
 });
 
+it("slides toggled details out and back, but not on a thread switch", async () => {
+  using fixture = setup();
+  const workspace = document.createElement("div");
+  workspace.dataset.workspaceCards = "";
+  workspace.dataset.panelAnimations = "true";
+  workspace.style.cssText =
+    "position: relative; overflow: hidden; width: 1200px; height: 500px; --panel-animation-duration: 200ms";
+  const host = document.createElement("div");
+  host.dataset.workspaceCards = "";
+  host.style.cssText = "position: absolute; inset: 0";
+  workspace.append(host);
+  fixture.anchor.current.append(workspace);
+  const threadA = { ...threadB, threadId: ThreadId.make("thread-a") };
+  const view = (threadRef: ScopedThreadRef) => (
+    <Card threadRef={threadRef} inline fixture={fixture} dockHost={host} />
+  );
+  const details = () => host.querySelector<HTMLElement>('[data-thread-details-panel="inline"]');
+  const toggle = (open: boolean) =>
+    act(() => useRightPanelStore.getState().setThreadPanelOpen(threadB, "inline", open));
+  await using screen = await render(view(threadB));
+  const element = details()!;
+  expect(element.dataset.detailsSlide).toBeUndefined();
+
+  await toggle(false);
+  expect(element.dataset.detailsSlide).toBe("closing");
+  expect(element.inert).toBe(true);
+  await expect.poll(() => element.isConnected).toBe(false);
+
+  await toggle(true);
+  expect(details()!.dataset.detailsSlide).toBe("opening");
+  await expect.poll(() => details()!.dataset.detailsSlide).toBeUndefined();
+
+  await toggle(false);
+  await expect.poll(details).toBeNull();
+  await screen.rerender(view(threadA));
+  expect(details()!.dataset.detailsSlide).toBeUndefined();
+});
+
 it("reopens after a normal close", async () => {
   using fixture = setup();
   await using _screen = await render(<Card threadRef={threadB} inline={false} fixture={fixture} />);
