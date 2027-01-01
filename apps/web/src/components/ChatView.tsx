@@ -8,6 +8,7 @@ import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { resolveThreadOrigin } from "@t3tools/client-runtime/thread-origin";
 import { useThreadTitle } from "../state/threadTitles";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { useDetailsSlide } from "./chat/useDetailsSlide";
 import {
   draftRuntimeModeLimitsInstance,
   draftSupportedRuntimeModes,
@@ -2393,6 +2394,11 @@ export default function ChatView(props: ChatViewProps) {
       return { detailsCardMode, dockWidth };
     }),
   );
+  const { ref: chatColumnRef, slide: detailsSlide } = useDetailsSlide<HTMLDivElement>({
+    threadKey: activeThreadKey,
+    open: threadPanelInlineOpen,
+    docked: threadPanelPresentation === "inline",
+  });
   const threadPanelOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(
       state.threadPanelVisibilityByThreadKey,
@@ -4238,6 +4244,8 @@ export default function ChatView(props: ChatViewProps) {
         )}
         data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
         data-chat-column
+        ref={chatColumnRef}
+        data-details-slide={detailsSlide ?? undefined}
         style={
           {
             "--chat-header-height": embedded ? "0px" : "var(--workspace-topbar-height)",

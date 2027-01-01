@@ -1,7 +1,8 @@
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { mSource, msg } from "gt-react";
-import { BotIcon, type LucideIcon } from "lucide-react";
+import { BotIcon, CircleStopIcon, type LucideIcon } from "lucide-react";
+import type { ComponentProps } from "react";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import {
@@ -9,6 +10,7 @@ import {
   shouldShowInstanceBadge,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
+import { TopStatusIcon } from "../sidebar/SidebarThreadRow";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 
 export function threadRelationshipStatusLabel(
@@ -59,6 +61,7 @@ export function ThreadRelationshipIcon({
   providerEntries = [],
   anyInstanceBadge = hasInstanceBadge(providerEntries),
   status,
+  showStatus = true,
   fallbackIcon: FallbackIcon = BotIcon,
 }: {
   driver?: ProviderDriverKind | undefined;
@@ -67,6 +70,8 @@ export function ThreadRelationshipIcon({
   /** For rows that can't take `providerEntries` but sit in the same list as rows that do. */
   anyInstanceBadge?: boolean;
   status: string | null;
+  /** Off where the row shows the status beside the icon. */
+  showStatus?: boolean;
   fallbackIcon?: LucideIcon;
 }) {
   const iconClassName = "size-4 shrink-0 text-muted-foreground";
@@ -91,23 +96,74 @@ export function ThreadRelationshipIcon({
       ) : (
         <FallbackIcon className={iconClassName} />
       )}
+      {showStatus ? (
+        <span
+          className={cn(
+            "absolute left-3 size-2 rounded-full border-2 border-card",
+            anyInstanceBadge ? "-top-1" : "-bottom-1",
+            status === "running" ||
+              status === "in_progress" ||
+              status === "pending" ||
+              status === "waiting"
+              ? "bg-info"
+              : status === "failed" || status === "error"
+                ? "bg-destructive"
+                : status === "completed"
+                  ? "bg-success"
+                  : "bg-muted-foreground/45",
+          )}
+          aria-hidden="true"
+        />
+      ) : null}
+    </span>
+  );
+}
+
+/** An agent's status with the icons and colors of the sidebar's rows. */
+function AgentStatusIcon({ status }: { status: string | null }) {
+  switch (status) {
+    case "preparing":
+    case "starting":
+    case "running":
+    case "in_progress":
+      return <TopStatusIcon icon="working" className="text-info-foreground" />;
+    case "pending":
+    case "queued":
+    case "waiting":
+    case "blocked":
+      return <TopStatusIcon icon="waiting" className="text-muted-foreground" />;
+    case "failed":
+    case "error":
+      return <TopStatusIcon icon="failed" className="text-error-foreground" />;
+    case "cancelled":
+    case "interrupted":
+      return <CircleStopIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />;
+    case "completed":
+      return <TopStatusIcon icon="done" className="text-success-foreground" />;
+    case "idle":
+      return <TopStatusIcon icon="done" className="text-muted-foreground" />;
+    default:
+      return null;
+  }
+}
+
+/** The end of an agent's row, in the sidebar's order: its status, then its provider. */
+export function ThreadAgentRowEnd({
+  statusClassName,
+  ...icon
+}: Omit<ComponentProps<typeof ThreadRelationshipIcon>, "showStatus"> & {
+  /** For rows whose Stop button takes the status's place. */
+  statusClassName?: string | undefined;
+}) {
+  return (
+    <span className="flex shrink-0 items-center gap-2">
       <span
-        className={cn(
-          "absolute left-3 size-2 rounded-full border-2 border-card",
-          anyInstanceBadge ? "-top-1" : "-bottom-1",
-          status === "running" ||
-            status === "in_progress" ||
-            status === "pending" ||
-            status === "waiting"
-            ? "bg-info"
-            : status === "failed" || status === "error"
-              ? "bg-destructive"
-              : status === "completed"
-                ? "bg-success"
-                : "bg-muted-foreground/45",
-        )}
-        aria-hidden="true"
-      />
+        data-agent-status={icon.status ?? undefined}
+        className={cn("inline-flex size-3.5 shrink-0 items-center justify-center", statusClassName)}
+      >
+        <AgentStatusIcon status={icon.status} />
+      </span>
+      <ThreadRelationshipIcon {...icon} showStatus={false} />
     </span>
   );
 }

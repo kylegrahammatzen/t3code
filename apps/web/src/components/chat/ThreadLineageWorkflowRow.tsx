@@ -15,7 +15,7 @@ import { useState, type ReactNode } from "react";
 import { AgentElapsed, WorkflowMemberElapsed } from "./AgentElapsed";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
-import { ThreadRelationshipIcon } from "./ThreadRelationshipIcon";
+import { ThreadAgentRowEnd } from "./ThreadRelationshipIcon";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { cn } from "../../lib/utils";
 import { textDirection } from "~/textDirection";
@@ -101,12 +101,6 @@ function WorkflowMemberRow({
             />
           }
         >
-          <ThreadRelationshipIcon
-            driver={driver}
-            provider={provider}
-            providerEntries={providerEntries}
-            status={member.status}
-          />
           <span className="min-w-0 flex-1 truncate text-left" dir={textDirection(member.title)}>
             {member.title}
           </span>
@@ -116,6 +110,12 @@ function WorkflowMemberRow({
               <WorkflowMemberElapsed environmentId={environmentId} member={member} />
             </span>
           ) : null}
+          <ThreadAgentRowEnd
+            driver={driver}
+            provider={provider}
+            providerEntries={providerEntries}
+            status={member.status}
+          />
         </TooltipTrigger>
         <ThreadHoverCardPopup side="left">
           <SubagentTooltipContent
@@ -176,7 +176,8 @@ export function ThreadLineageWorkflowRow({
       <div className={cn("relative", THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS)}>
         {header}
         {onStop ? (
-          <div className="pointer-events-none absolute right-9 top-1/2 -translate-y-1/2 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
+          // Over the status, which hides while the button shows.
+          <div className="pointer-events-none absolute right-15.75 top-1/2 -translate-y-1/2 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
             <SharedTooltipTrigger
               render={
                 <ThreadDetailsControl
