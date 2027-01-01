@@ -438,9 +438,7 @@ const selectRunningTaskCount = (
   shell: Pick<OrchestrationV2ThreadShell, "pendingBackgroundTasks"> | null | undefined,
 ) => (shell?.pendingBackgroundTasks ?? []).filter((task) => !isPullRequestWatchTask(task)).length;
 
-// The padding keeps the first line exactly where a one-line row has it.
-const AGENT_ROW_WITH_TASKS_CLASS = "h-12 pb-4";
-
+/** The second line of a `rowWithDetail` control. */
 function AgentRunningTasks({ count }: { readonly count: number }) {
   const gt = useGT();
   if (count === 0) return null;
@@ -513,8 +511,7 @@ function RemoteSubagentRow(props: {
             <ThreadDetailsControl
               size="sm"
               variant="ghost"
-              part="row"
-              className={runningTasks > 0 ? AGENT_ROW_WITH_TASKS_CLASS : undefined}
+              part={runningTasks > 0 ? "rowWithDetail" : "row"}
               {...(opener ? trigger(opener.open, { panel: opener.mode === "linked" }) : {})}
             />
           }
@@ -1281,8 +1278,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
             <ThreadDetailsControl
               size="sm"
               variant="ghost"
-              part={workflowGroup ? "primary" : "row"}
-              className={runningTasks > 0 ? AGENT_ROW_WITH_TASKS_CLASS : undefined}
+              part={workflowGroup ? "primary" : runningTasks > 0 ? "rowWithDetail" : "row"}
               {...openProps}
             />
           }
