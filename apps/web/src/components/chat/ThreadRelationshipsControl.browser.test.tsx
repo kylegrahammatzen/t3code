@@ -401,7 +401,7 @@ it("lays a right-to-left parent thread title out right to left", async () => {
   expect(title.element().getAttribute("dir")).toBe("rtl");
 });
 
-it("lays a right-to-left title out right to left in the Lineage row tooltip", async () => {
+it("lays a right-to-left title out right to left in the Agents row tooltip", async () => {
   setup();
   const parentTitle = "مراجعة صفحة الإعدادات قبل إطلاق النسخة الجديدة (v2)";
   state.threadTitles = { source: parentTitle };
@@ -470,7 +470,7 @@ it("shows a queued follow-up to a linked-environment thread in that thread's one
       showSideChats
     />,
   );
-  await expect.element(screen.getByRole("heading", { name: "Lineage", exact: true })).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "Agents", exact: true })).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Running 1" })).toBeVisible();
   // Completed attempts for the same remote thread must not duplicate the active row.
   expect(screen.getByRole("button", { name: /Remote work/ }).all()).toHaveLength(1);
