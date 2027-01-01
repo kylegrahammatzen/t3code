@@ -84,13 +84,18 @@ function inboxThreadSortKey(thread: InboxThreadInput, observedReturnAt?: number)
   return key;
 }
 
-function computeInboxThreadSortKey(thread: InboxThreadInput, observedReturnAt?: number): string {
-  const returnedAt = Math.max(
+/** The durable time a row entered Recent, independent of edits to its title or metadata. */
+export function inboxReturnTimestampMs(thread: InboxThreadInput): number {
+  return Math.max(
     toSortableTimestamp(thread.createdAt) ?? 0,
     toSortableTimestamp(thread.unsettledAt ?? undefined) ?? 0,
     toSortableTimestamp(thread.latestRun?.requestedAt ?? undefined) ?? 0,
     toSortableTimestamp(thread.latestRun?.completedAt ?? undefined) ?? 0,
   );
+}
+
+function computeInboxThreadSortKey(thread: InboxThreadInput, observedReturnAt?: number): string {
+  const returnedAt = inboxReturnTimestampMs(thread);
   // The tracker drops an observed return when it sees a later move, so one still here is newer
   // than the move. Comparing it to the stamp would mix two clocks.
   return (

@@ -43,6 +43,7 @@ import {
   createInboxReturnTracker,
   inboxActiveOrder,
   isThreadWorking,
+  sortInboxThreadsByReturn,
 } from "@t3tools/client-runtime/state/thread-inbox";
 import {
   createMemoizedSettledThreadSorter,
@@ -60,7 +61,11 @@ import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
 } from "@t3tools/client-runtime/state/thread-status";
-import { activeSortKeys, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
+import {
+  activeSortKeys,
+  sortPinnedThreadsByOrderKey,
+  sortSettledThreads,
+} from "@t3tools/client-runtime/state/thread-sort";
 import {
   pinnedThreadsByGroup,
   threadGroupDestinations,
@@ -448,6 +453,14 @@ const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 
 const inboxReturns = createInboxReturnTracker();
 const sortSettled = createMemoizedSettledThreadSorter<EnvironmentThreadShell>();
+// Keep the same return order when Working is folded into the inbox.
+const inboxSorters = {
+  pinned: sortPinnedThreadsByOrderKey,
+  active: (
+    threads: readonly EnvironmentThreadShell[],
+    context?: readonly EnvironmentThreadShell[],
+  ) => sortInboxThreadsByReturn(threads, undefined, context),
+};
 
 type SidebarOptimisticDrop = {
   readonly key: string;
@@ -494,7 +507,7 @@ function deriveSidebarReorderKeys(input: {
   readonly threads: readonly EnvironmentThreadShell[];
   readonly activeThreads: readonly EnvironmentThreadShell[];
   readonly visibleThreads: readonly EnvironmentThreadShell[];
-  readonly workingShelfEnabled: boolean;
+  readonly inbox: boolean;
   readonly inboxReturnAt: (thread: EnvironmentThreadShell) => number | undefined;
   readonly draggableThreadKeys: ReadonlySet<string>;
   readonly threadByKey: ReadonlyMap<string, EnvironmentThreadShell>;
@@ -515,7 +528,7 @@ function deriveSidebarReorderKeys(input: {
   );
   for (const [thread, key] of activeSortKeys(
     input.activeThreads,
-    input.workingShelfEnabled ? inboxActiveOrder(input.inboxReturnAt) : undefined,
+    input.inbox ? inboxActiveOrder(input.inboxReturnAt) : undefined,
     input.visibleThreads,
   )) {
     activeKeysById.set(threadShellKey(thread), key);
@@ -790,7 +803,6 @@ function useSidebarThreads(input: {
     collapsedSections,
     toggleSection,
     collapsedKeys,
-    workingShelfEnabled,
     threads,
     searchableThreads:
       optimisticDrop === null
@@ -865,6 +877,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     sortActiveBySend,
     isWorking: inboxObservation.isWorking,
     inboxReturnAt: inboxObservation.returnedAt,
+    sortSections: !workingShelfEnabled && !sortActiveBySend ? inboxSorters : undefined,
     sortSettled,
     heldRow: renamingRow,
     overrideThread:
@@ -1596,7 +1609,6 @@ export default function Sidebar({
     settledThreads,
     visibleThreads,
     inboxReturnAt,
-    workingShelfEnabled,
     snoozeNow,
     searchableThreads,
     settledVisibleCount,
@@ -2842,7 +2854,7 @@ export default function Sidebar({
     threads: listedThreads,
     activeThreads,
     visibleThreads,
-    workingShelfEnabled,
+    inbox: inboxSections !== null,
     inboxReturnAt,
     draggableThreadKeys,
     threadByKey,
