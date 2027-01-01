@@ -71,6 +71,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import type { MessageResolver } from "~/i18n/messages";
 
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
@@ -177,7 +178,18 @@ function ThreadLineageRowList(props: {
   }, []);
   const showMore = () => {
     const exhausting = props.hiddenCount <= THREAD_LINEAGE_PAGE_COUNT;
-    props.onShowMore();
+    const list = listRef.current;
+    const lastRow = [...(list?.children ?? [])].findLast(
+      (row): row is HTMLElement => row instanceof HTMLElement && !row.inert,
+    );
+    flushSync(props.onShowMore);
+    if (list && lastRow) {
+      // New rows start below the list's edge; keep the last known one above them for context.
+      list.scrollTo({
+        top: lastRow.offsetTop,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
+    }
     // The button unmounts on the final page; focus the list so focus isn't dropped.
     if (exhausting) listRef.current?.focus({ preventScroll: true });
   };
@@ -1089,7 +1101,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     ) : (
       <LineageTooltipContent title={threadTitle} hint={hint} />
     );
-    const relationshipTrailing = (
+    const relationshipTime = (
       <>
         {agent && !failed && !parked && deriveSubagentElapsedMs(agent, 0) !== null ? (
           <span className="shrink-0 text-2xs font-normal tabular-nums text-muted-foreground">
@@ -1108,6 +1120,16 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
             {threadRelationshipStatusLabel(parked ? "waiting" : rowStatus, m)}
           </span>
         ) : null}
+      </>
+    );
+    const relationshipTrailing = (
+      <>
+        {workflowGroup ? (
+          // As wide as "9h 59m", so the chevrons before the times share one column.
+          <span className="flex min-w-9.5 shrink-0 justify-end">{relationshipTime}</span>
+        ) : (
+          relationshipTime
+        )}
         {isAgentRow ? (
           <ThreadAgentRowEnd
             driver={providerDriver}
