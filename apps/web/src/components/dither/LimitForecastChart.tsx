@@ -6,8 +6,7 @@ import { useState } from "react";
 import { useClientSettings, usePrimarySettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { formatDateTimeTimestamp, formatShortTimestamp } from "~/timestampFormat";
-import { DitherCanvas } from "./DitherCanvas";
-import { ditherArea, type DitherGrid } from "./ditherRaster";
+import { UsageChartCursor, UsageChartLine } from "../usage/UsageChart";
 import { forecastLimit } from "./limitForecast";
 import { limitHistoryKey, useLimitHistory } from "./limitHistory";
 import { limitSamples } from "./limitSamples";
@@ -27,6 +26,18 @@ export function chartedLimitWindow(
   return lasting.find(({ kind }) => kind === "weekly") ?? lasting[0];
 }
 
+function timeMarks(from: number, to: number, format: (at: number) => string) {
+  // Use whole clock intervals and leave room for the labels at either edge.
+  const span = to - from;
+  const minutes = [1, 2, 5, 10, 15, 30, 60, 120, 180, 240, 360, 720];
+  const step = (minutes.find((n) => n * MINUTE >= span / 4) ?? 720) * MINUTE;
+  const marks = [];
+  for (let at = Math.ceil((from + span / 9) / step) * step; at < to - span / 9; at += step) {
+    marks.push({ at, labelAt: at, label: format(at) });
+  }
+  return marks;
+}
+
 function dayMarks(from: number, to: number, long: boolean, locale: string) {
   const format = new Intl.DateTimeFormat(
     locale,
@@ -41,6 +52,41 @@ function dayMarks(from: number, to: number, long: boolean, locale: string) {
     day.setDate(day.getDate() + (long ? 5 : 1));
   }
   return marks;
+}
+
+/** Split the line where recorded history gives way to an estimate. */
+function forecastLines(
+  forecast: ReturnType<typeof forecastLimit>,
+  from: number,
+  to: number,
+  showUsed: boolean,
+) {
+  const lines: { start: number; path: string; estimated: boolean }[] = [];
+  let previous: string | undefined;
+  for (let x = 0; x <= 320; x++) {
+    const reading = forecast.readingAt(from + (x / 320) * (to - from));
+    if (!reading) {
+      previous = undefined;
+      continue;
+    }
+    const point = `${x} ${(showUsed ? 100 - reading.used : reading.used).toFixed(2)}`;
+    const line = lines.at(-1);
+    if (!previous) {
+      previous = point;
+      continue;
+    }
+    if (line?.estimated === reading.estimated) {
+      line.path += `L${point}`;
+    } else {
+      lines.push({
+        start: x - 1,
+        path: `M${previous}L${point}`,
+        estimated: reading.estimated,
+      });
+    }
+    previous = point;
+  }
+  return lines;
 }
 
 /** A limit's last days as recorded, and its next ones at the current pace. */
@@ -76,14 +122,21 @@ export function LimitForecastChart({
     };
   });
   const span = Math.min(31 * DAY, Math.max(...members.map(({ durationMs }) => durationMs ?? 0)));
-  const from = now - span / 2;
-  const to = now + span / 2;
-  // Past a week or so, a weekday no longer says which day.
-  const long = to - from > 10 * DAY;
-  const marks = dayMarks(from, to, long, locale);
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
   const forecast = forecastLimit(members, now);
-  const place = (at: number) => `${((at - from) / (to - from)) * 100}%`;
+  // Early in the window only a few hours may be known. Use that history until
+  // the pool has a pace, and never draw a projection where it has no reading.
+  const from = Math.max(forecast.historyStart, now - (forecast.hasPace ? span / 2 : span));
+  const to = forecast.hasPace ? now + span / 2 : now;
+  const long = to - from > 10 * DAY;
+  const marks =
+    to - from < 2 * DAY
+      ? timeMarks(from, to, (at) =>
+          formatShortTimestamp(new Date(at).toISOString(), timestampFormat),
+        )
+      : dayMarks(from, to, long, locale);
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
+  const positionOf = (at: number) => (at - from) / (to - from);
+  const place = (at: number) => `${positionOf(at) * 100}%`;
   const time = (at: number) => {
     const iso = new Date(at).toISOString();
     return long
@@ -91,17 +144,7 @@ export function LimitForecastChart({
       : `${weekday.format(at)} ${formatShortTimestamp(iso, timestampFormat)}`;
   };
 
-  const draw = (grid: DitherGrid) =>
-    ditherArea(grid, (position) => {
-      const reading = forecast.readingAt(from + position * (to - from));
-      if (!reading) return null;
-      return {
-        level: (showUsed ? reading.used : 100 - reading.used) / 100,
-        color: reading.estimated ? 1 : 0,
-        estimated: reading.estimated,
-      };
-    });
-
+  const lines = forecastLines(forecast, from, to, showUsed);
   const resets = forecast.resetsUntil(to);
   const labelledResets: number[] = [];
   for (const at of resets) {
@@ -116,31 +159,22 @@ export function LimitForecastChart({
         ? gt`Used up until the reset`
         : gt`Runs out ${{ time: time(spentAt) }} at this pace`;
 
-  const hoverAt =
-    hoverPosition === null
-      ? null
-      : Math.round((from + hoverPosition * (to - from)) / MINUTE) * MINUTE;
+  if (to - from < MINUTE) {
+    return (
+      <div className={cn("flex items-center text-xs text-muted-foreground", compact && "h-22")}>
+        {outlook}
+      </div>
+    );
+  }
+  const hoverAt = hoverPosition === null ? null : from + hoverPosition * (to - from);
   const hovered = hoverAt === null ? null : forecast.readingAt(hoverAt);
   const hoveredPercent =
     hovered === null ? 0 : usageLimitDisplayPercent(Math.round(100 - hovered.used), showUsed);
   const hoveredValue = showUsed
     ? gt`${{ used: hoveredPercent }}% used`
     : gt`${{ remaining: hoveredPercent }}% left`;
-  const hoverText =
-    hoverAt === null || hovered === null
-      ? null
-      : [time(hoverAt), hoveredValue, hovered.estimated ? gt`estimate` : null]
-          .filter((part) => part !== null)
-          .join(" · ");
-
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      {compact ? null : (
-        <div className="flex min-h-4 justify-between gap-3 text-xs text-muted-foreground tabular-nums">
-          <span>{outlook}</span>
-          <span aria-hidden>{hoverText}</span>
-        </div>
-      )}
       <div
         role="img"
         aria-label={`${pool.label}: ${outlook}`}
@@ -148,34 +182,39 @@ export function LimitForecastChart({
         onPointerMove={(event) => {
           const bounds = event.currentTarget.getBoundingClientRect();
           if (bounds.width === 0) return;
-          setHoverPosition(Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)));
+          const x = Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width));
+          // Reuse a nearby guide, including its exact timestamp at a reset.
+          const guide = [now, ...resets, ...marks.map(({ at }) => at)].find(
+            (at) => Math.abs(positionOf(at) - x) * bounds.width <= 4,
+          );
+          setHoverPosition(guide === undefined ? x : positionOf(guide));
         }}
         onPointerLeave={() => setHoverPosition(null)}
+        onPointerCancel={() => setHoverPosition(null)}
       >
-        <div className="relative h-4 text-3xs text-muted-foreground tabular-nums">
-          {compact && hoverText ? (
-            <span className="absolute inset-x-0 truncate text-center">{hoverText}</span>
-          ) : (
-            <>
-              <span className="absolute left-1/2 -translate-x-1/2">{gt`Now`}</span>
-              {labelledResets.map((at) => (
-                <span
-                  key={at}
-                  className="absolute -translate-x-1/2"
-                  style={{ left: `clamp(1.125rem, ${place(at)}, calc(100% - 1.125rem))` }}
-                >
-                  {gt({ context: "marks when a usage limit starts over, on a chart" })`Resets`}
-                </span>
-              ))}
-            </>
-          )}
-        </div>
         <div
           className={cn(
-            "relative overflow-hidden border-y border-border/50",
-            compact ? "h-14" : "h-28",
+            "relative h-4 text-muted-foreground tabular-nums",
+            compact ? "text-3xs" : "text-2xs",
           )}
         >
+          <span
+            className="absolute -translate-x-1/2"
+            style={{ left: `clamp(0.75rem, ${place(now)}, calc(100% - 0.75rem))` }}
+          >
+            {gt`Now`}
+          </span>
+          {labelledResets.map((at) => (
+            <span
+              key={at}
+              className="absolute -translate-x-1/2"
+              style={{ left: `clamp(1.125rem, ${place(at)}, calc(100% - 1.125rem))` }}
+            >
+              {gt({ context: "marks when a usage limit starts over, on a chart" })`Resets`}
+            </span>
+          ))}
+        </div>
+        <div className={cn("relative border-y border-border/50", compact ? "h-14" : "h-36")}>
           {marks.map(({ at }) => (
             <span
               key={at}
@@ -183,11 +222,20 @@ export function LimitForecastChart({
               style={{ left: place(at) }}
             />
           ))}
-          <DitherCanvas
-            colors={[color, `color-mix(in oklab, ${color} 45%, transparent)`]}
-            draw={draw}
+          <svg
+            className="absolute inset-0 size-full overflow-visible"
+            viewBox="0 0 320 100"
+            preserveAspectRatio="none"
+            aria-hidden
+          >
+            {lines.map((line) => (
+              <UsageChartLine key={line.start} {...line} color={color} baseline={100} />
+            ))}
+          </svg>
+          <span
+            className="absolute inset-y-0 w-px bg-foreground/40"
+            style={{ left: `min(${place(now)}, 100% - 1px)` }}
           />
-          <span className="absolute inset-y-0 left-1/2 w-px bg-foreground/50" />
           {resets.map((at) => (
             <span
               key={at}
@@ -196,15 +244,32 @@ export function LimitForecastChart({
             />
           ))}
           {hoverPosition === null ? null : (
-            <span
-              className="absolute inset-y-0 w-px bg-muted-foreground"
-              style={{ left: `${hoverPosition * 100}%` }}
-            />
+            <UsageChartCursor position={hoverPosition}>
+              {hoverAt !== null && hovered ? (
+                <span
+                  className={cn(
+                    "flex flex-col",
+                    compact ? "text-3xs leading-3.5" : "text-xs leading-4",
+                  )}
+                >
+                  <span className="text-muted-foreground">{time(hoverAt)}</span>
+                  <span className="font-semibold">{hoveredValue}</span>
+                  {hovered.estimated ? (
+                    <span className="text-muted-foreground">{gt`estimate`}</span>
+                  ) : null}
+                </span>
+              ) : null}
+            </UsageChartCursor>
           )}
         </div>
-        <div className="relative mt-1 h-3.5 overflow-hidden text-3xs text-muted-foreground">
+        <div
+          className={cn(
+            "relative mt-1 overflow-hidden text-muted-foreground",
+            compact ? "h-3.5 text-3xs" : "h-4 text-2xs",
+          )}
+        >
           {marks.map(({ at, label, labelAt }) =>
-            labelAt < to ? (
+            positionOf(labelAt) > 0.045 && positionOf(labelAt) < 0.955 ? (
               <span key={at} className="absolute -translate-x-1/2" style={{ left: place(labelAt) }}>
                 {label}
               </span>
@@ -212,6 +277,7 @@ export function LimitForecastChart({
           )}
         </div>
       </div>
+      {compact ? null : <p className="mt-1 text-xs text-muted-foreground">{outlook}</p>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import type { UsageProviderKind } from "@t3tools/contracts/usage";
 import { T, useGT, useLocale, useMessages } from "gt-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import type { DailyTotals, HourlyTotals } from "@t3tools/shared/usageMerge";
 import {
@@ -13,9 +13,7 @@ import {
 import { formatRelativeHourShort } from "@t3tools/shared/usageFormatCopy";
 import { cn } from "~/lib/utils";
 import { PROVIDER_ORDER, PROVIDER_PRESENTATION } from "./usageProviders";
-import { observeResize } from "~/lib/observeResize";
-import { DitherCanvas } from "../dither/DitherCanvas";
-import { ditherArea, type DitherGrid } from "../dither/ditherRaster";
+import { UsageChartCursor, UsageChartLine } from "./UsageChart";
 
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 260;
@@ -144,22 +142,6 @@ function smoothCurve(points: readonly Point[]): readonly CurveSegment[] {
   return segments;
 }
 
-/** Height of the curve, from 0 to 1, at a place from 0 to 1 along the plot. */
-function curveLevel(curve: readonly CurveSegment[], position: number): number | null {
-  const index = Math.min(curve.length - 1, Math.floor(position * curve.length));
-  const segment = curve[index];
-  if (segment === undefined) return null;
-  // Periods are evenly spaced and control points sit at thirds, so x advances evenly with t.
-  const t = position * curve.length - index;
-  const s = 1 - t;
-  const y =
-    s ** 3 * segment.from.y +
-    3 * s ** 2 * t * segment.c1.y +
-    3 * s * t ** 2 * segment.c2.y +
-    t ** 3 * segment.to.y;
-  return (VIEW_HEIGHT - y) / VIEW_HEIGHT;
-}
-
 interface UsageSeries {
   readonly provider: UsageProviderKind;
   readonly loading: boolean;
@@ -167,21 +149,36 @@ interface UsageSeries {
   readonly curve: readonly CurveSegment[];
 }
 
-/** Dithered areas, the largest at the back. Fills its positioned parent. */
+/** Keep the stroke visible where several providers overlap. */
 export function UsageAreas({ series }: { readonly series: readonly UsageSeries[] }) {
-  const colors = series.map(({ provider, loading }) => {
-    const { color } = PROVIDER_PRESENTATION[provider];
-    return loading ? `color-mix(in oklab, ${color} 40%, transparent)` : color;
-  });
-  const draw = (grid: DitherGrid) => {
-    series.forEach(({ curve }, color) =>
-      ditherArea(grid, (position) => {
-        const level = curveLevel(curve, position);
-        return level === null ? null : { level, color };
-      }),
-    );
-  };
-  return <DitherCanvas colors={colors} draw={draw} />;
+  return (
+    <svg
+      className="absolute inset-0 size-full"
+      viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
+      preserveAspectRatio="none"
+      aria-hidden
+    >
+      {series.map(({ provider, loading, curve, total }) => {
+        const first = curve[0]?.from;
+        if (!first || total === 0) return null;
+        const path =
+          `M${first.x} ${first.y}` +
+          curve
+            .map(({ c1, c2, to }) => `C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${to.x} ${to.y}`)
+            .join("");
+        return (
+          <g key={provider} opacity={loading ? 0.4 : 1}>
+            <UsageChartLine
+              path={path}
+              color={PROVIDER_PRESENTATION[provider].color}
+              baseline={VIEW_HEIGHT}
+              start={first.x}
+            />
+          </g>
+        );
+      })}
+    </svg>
+  );
 }
 
 function niceScale(
@@ -256,14 +253,12 @@ export function buildChart(
 }
 
 function UsageChartTooltip({
-  tooltipRef,
   label,
   column,
   providers,
   loadingProviders,
   format,
 }: {
-  readonly tooltipRef: React.Ref<HTMLDivElement>;
   readonly label: string;
   readonly column: DayColumn | undefined;
   readonly providers: readonly UsageProviderKind[];
@@ -272,14 +267,7 @@ function UsageChartTooltip({
 }) {
   const partial = providers.some((provider) => loadingProviders.has(provider));
   return (
-    <div
-      ref={tooltipRef}
-      className="surface-glass pointer-events-none absolute z-10 min-w-36 max-w-full rounded-xl border border-border/50 px-2.5 py-2 text-xs shadow-lg"
-      style={{
-        left: "var(--usage-tooltip-left, 0px)",
-        top: "var(--usage-tooltip-top, 0px)",
-      }}
-    >
+    <div className="min-w-36 max-w-full px-0.5 py-1 text-xs">
       <div className="mb-1 text-muted-foreground">{label}</div>
       {providers.map((provider) => {
         const { label: providerLabel, driverKind } = PROVIDER_PRESENTATION[provider];
@@ -339,74 +327,24 @@ function UsageChartPlot({
 }) {
   // The pointer's x as a fraction of the plot, so a period change re-derives the hovered bucket.
   const [hoverFraction, setHoverFraction] = useState<number | null>(null);
-  const plotRef = useRef<HTMLDivElement | null>(null);
-  const tooltipRef = useRef<HTMLDivElement | null>(null);
-  const hoverPositionRef = useRef<{ x: number; y: number } | null>(null);
   const hoverIndex =
     hoverFraction === null || periods.length === 0
       ? null
       : Math.min(periods.length - 1, Math.round(hoverFraction * (periods.length - 1)));
 
-  const positionTooltip = () => {
-    const plot = plotRef.current;
-    const tooltip = tooltipRef.current;
-    const hoverPosition = hoverPositionRef.current;
-    if (plot === null || tooltip === null || hoverPosition === null) return;
-
-    const gap = 12;
-    const tooltipWidth = tooltip.offsetWidth;
-    const tooltipHeight = tooltip.offsetHeight;
-    const plotWidth = plot.clientWidth;
-    const plotHeight = plot.clientHeight;
-    const preferredLeft =
-      hoverPosition.x + gap + tooltipWidth <= plotWidth
-        ? hoverPosition.x + gap
-        : hoverPosition.x - gap - tooltipWidth;
-    const preferredTop =
-      hoverPosition.y + gap + tooltipHeight <= plotHeight
-        ? hoverPosition.y + gap
-        : hoverPosition.y - gap - tooltipHeight;
-    const left = Math.min(Math.max(0, preferredLeft), Math.max(0, plotWidth - tooltipWidth));
-    const top = Math.min(Math.max(0, preferredTop), Math.max(0, plotHeight - tooltipHeight));
-    plot.style.setProperty("--usage-tooltip-left", `${left}px`);
-    plot.style.setProperty("--usage-tooltip-top", `${top}px`);
-  };
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- positions the hover tooltip through plot CSS variables before paint and on ResizeObserver
-  useLayoutEffect(() => {
-    if (hoverIndex === null) return;
-    positionTooltip();
-
-    const plot = plotRef.current;
-    const tooltip = tooltipRef.current;
-    if (plot === null || tooltip === null) return;
-
-    return observeResize([plot, tooltip], positionTooltip);
-  }, [hoverIndex, positionTooltip]);
-
-  const handleMove = (event: React.MouseEvent<HTMLDivElement>) => {
-    const plot = plotRef.current;
-    if (plot === null || periods.length === 0) return;
-    const bounds = plot.getBoundingClientRect();
-    if (bounds.width === 0) return;
-    const localX = Math.min(bounds.width, Math.max(0, event.clientX - bounds.left));
-    const localY = Math.min(bounds.height, Math.max(0, event.clientY - bounds.top));
-    hoverPositionRef.current = { x: localX, y: localY };
-    positionTooltip();
-    setHoverFraction(localX / bounds.width);
-  };
-
   const hoveredPeriod = hoverIndex === null ? undefined : periods[hoverIndex];
 
   return (
     <div
-      ref={plotRef}
-      className="relative h-56 flex-1"
-      onMouseMove={handleMove}
-      onMouseLeave={() => {
-        hoverPositionRef.current = null;
-        setHoverFraction(null);
+      className="relative h-56 min-w-0 flex-1"
+      onPointerMove={(event) => {
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (bounds.width > 0) {
+          setHoverFraction(Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)));
+        }
       }}
+      onPointerLeave={() => setHoverFraction(null)}
+      onPointerCancel={() => setHoverFraction(null)}
     >
       <svg
         className="h-full w-full"
@@ -417,23 +355,16 @@ function UsageChartPlot({
         {children}
       </svg>
       {areas}
-      {hoverIndex === null ? null : (
-        <span
-          aria-hidden
-          className="absolute inset-y-0 w-px -translate-x-1/2 bg-muted-foreground"
-          style={{ left: `${((hoverIndex * stepX) / VIEW_WIDTH) * 100}%` }}
-        />
-      )}
-
       {hoverIndex === null || hoveredPeriod === undefined ? null : (
-        <UsageChartTooltip
-          tooltipRef={tooltipRef}
-          label={formatTooltipPeriod(hoveredPeriod)}
-          column={columns[hoverIndex]}
-          providers={providers}
-          loadingProviders={loadingProviders}
-          format={format}
-        />
+        <UsageChartCursor position={(hoverIndex * stepX) / VIEW_WIDTH}>
+          <UsageChartTooltip
+            label={formatTooltipPeriod(hoveredPeriod)}
+            column={columns[hoverIndex]}
+            providers={providers}
+            loadingProviders={loadingProviders}
+            format={format}
+          />
+        </UsageChartCursor>
       )}
     </div>
   );
@@ -518,7 +449,7 @@ export function UsageProviderChart({
                 y2={y}
                 stroke="currentColor"
                 strokeWidth={1}
-                className="text-border"
+                className="text-border/60"
                 vectorEffect="non-scaling-stroke"
               />
             );

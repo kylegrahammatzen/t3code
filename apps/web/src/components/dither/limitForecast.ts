@@ -53,7 +53,7 @@ function memberReader(member: LimitForecastMember, now: number) {
       ? used / elapsed
       : null;
 
-  return (at: number): LimitReading | null => {
+  const read = (at: number): LimitReading | null => {
     if (at > now) {
       if (resetsAt === null || durationMs === null || pace === null) return null;
       const spent =
@@ -72,13 +72,20 @@ function memberReader(member: LimitForecastMember, now: number) {
     if (at < opened || after.at <= opened) return null;
     return { used: (after.used * (at - opened)) / (after.at - opened), estimated: true };
   };
+
+  const first = known[0]!;
+  const start =
+    first.resetsAt !== null && durationMs !== null
+      ? Math.min(first.at, first.resetsAt - durationMs)
+      : first.at;
+  return { read, start };
 }
 
 /** What a pool has used over time: recorded where it can be, estimated from its pace elsewhere. */
 export function forecastLimit(members: readonly LimitForecastMember[], now: number) {
   const readers = members.map((member) => ({
     share: member.share,
-    read: memberReader(member, now),
+    ...memberReader(member, now),
   }));
 
   const readingAt = (at: number): LimitReading | null => {
@@ -124,5 +131,13 @@ export function forecastLimit(members: readonly LimitForecastMember[], now: numb
   };
 
   const hasPace = readingAt(now + MINUTE) !== null;
-  return { readingAt, resetsUntil, spentAt: hasPace ? spentBeforeReset() : null, hasPace };
+  // A pooled reading needs a value from every account.
+  const historyStart = Math.max(...readers.map(({ start }) => start));
+  return {
+    readingAt,
+    resetsUntil,
+    spentAt: hasPace ? spentBeforeReset() : null,
+    hasPace,
+    historyStart,
+  };
 }

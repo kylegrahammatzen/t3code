@@ -46,6 +46,48 @@ function claude(instanceId: string, usedPercent: number, resetsAt: string): Serv
   };
 }
 
+it("anchors the reading to the guide at both edges of a fresh weekly limit", async () => {
+  const providers = [claude("claudeAgent", 70, "2026-01-07T19:00:00.000Z")];
+  await using screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <div className="w-80">
+        <UsageLimitsPooled
+          now={now}
+          presentations={
+            new Map([
+              [
+                EnvironmentId.make("primary"),
+                { entry: { target: { label: "Local" } }, serverConfig: { providers } },
+              ],
+            ])
+          }
+        />
+      </div>
+    </RegistryContext.Provider>,
+  );
+  const chart = screen.getByRole("img", { name: /Weekly/ }).element();
+  const bounds = chart.getBoundingClientRect();
+  for (const position of [0.02, 0.98]) {
+    const clientX = bounds.left + position * bounds.width;
+    chart.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX }));
+    const reading = () => chart.querySelector<HTMLElement>('[role="tooltip"]');
+    await expect
+      .poll(() => reading()?.textContent)
+      .toContain(position < 0.5 ? "99% left" : "31% left");
+    const tooltip = reading()!;
+    expect(tooltip.innerText).toMatch(/\n\d+% left\nestimate/);
+    expect(tooltip.textContent).not.toMatch(/[·•]/);
+    const box = tooltip.getBoundingClientRect();
+    expect(box.left).toBeGreaterThanOrEqual(bounds.left);
+    expect(box.right).toBeLessThanOrEqual(bounds.right);
+    expect(position < 0.5 ? box.left - clientX : clientX - box.right).toBeCloseTo(8, 0);
+  }
+  chart.dispatchEvent(
+    new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }),
+  );
+  await expect.poll(() => chart.querySelector('[role="tooltip"]')).toBeNull();
+});
+
 it.each([
   ["default account resets first", "2026-01-03T00:00:00.000Z", "2026-01-07T00:00:00.000Z"],
   ["second account resets first", "2026-01-07T00:00:00.000Z", "2026-01-03T00:00:00.000Z"],
