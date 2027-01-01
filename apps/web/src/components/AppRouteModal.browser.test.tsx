@@ -73,7 +73,7 @@ describe("AppRouteModal", () => {
 
   it("keeps Usage centered and scrolls long provider lists without moving the header", async () => {
     const viewport = { width: window.innerWidth, height: window.innerHeight };
-    await page.viewport(1280, 920);
+    await page.viewport(1280, 1100);
     await using _viewport = {
       [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
     };
@@ -128,6 +128,7 @@ describe("AppRouteModal", () => {
     expect(bounds.top + bounds.height / 2).toBeCloseTo(window.innerHeight / 2);
     expect(bounds.width).toBeGreaterThan(1024);
     expect(bounds.width).toBeLessThanOrEqual(1088);
+    expect(bounds.height).toBeCloseTo(960);
     await popup.getByText("Cost", { exact: true }).click();
     expect(dialog.getBoundingClientRect().height).toBeCloseTo(bounds.height);
     await page.viewport(800, 390);
