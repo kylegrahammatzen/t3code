@@ -358,6 +358,93 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
 }
 
 describe("sidebar render isolation", () => {
+  it.each([false, true])(
+    "orders Recent by restores and replies with the Working shelf set to %s",
+    async (sidebarWorkingShelfEnabled) => {
+      using stack = new DisposableStack();
+      const settings = getClientSettings();
+      __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled });
+      const proj = project("active");
+      const entry = (id: number, createdAt: string) => ({
+        ...threadShell(proj.id, id),
+        createdAt,
+        updatedAt: createdAt,
+        latestUserMessageAt: createdAt,
+        lastVisitedAt: "2026-01-01T01:00:00.000Z",
+        latestRun: null,
+        runtime: null,
+      });
+      const restored = {
+        ...entry(91, "2025-12-01T00:00:00.000Z"),
+        unsettledAt: "2026-01-01T00:55:00.000Z",
+        settledOverride: "active" as const,
+      };
+      const newer = entry(92, "2026-01-01T00:30:00.000Z");
+      const replied = {
+        ...entry(93, "2025-11-01T00:00:00.000Z"),
+        latestRun: {
+          runId: RunId.make("reply"),
+          status: "completed" as const,
+          requestedAt: "2026-01-01T00:10:00.000Z",
+          startedAt: "2026-01-01T00:10:00.000Z",
+          completedAt: "2026-01-01T00:48:00.000Z",
+          assistantMessageId: null,
+        },
+      };
+      vi.mocked(useNowMinute).mockReturnValue("2026-01-01T01:00");
+      vi.mocked(useProjects).mockReturnValue([proj]);
+      vi.mocked(useThreadRouteTarget).mockReturnValue({
+        kind: "server",
+        threadRef: scopeThreadRef(newer.environmentId, newer.id),
+      });
+      vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([proj.environmentId]));
+      vi.mocked(useQuietThreadShells).mockReturnValue([newer, replied, restored]);
+      stack.defer(() => {
+        __setClientSettingsForTests(settings);
+        vi.mocked(useNowMinute).mockReset();
+        vi.mocked(useProjects).mockReset();
+        vi.mocked(useThreadRouteTarget).mockReset();
+        vi.mocked(useServerConfigEnvironmentIds).mockReset();
+        vi.mocked(useQuietThreadShells).mockReset();
+      });
+      const ui = () => (
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>
+      );
+      await using screen = await render(ui());
+      const recent = () =>
+        Array.from(
+          screen.container.querySelectorAll('[data-sidebar-section="read"]'),
+          (row) => row.textContent,
+        );
+      await expect
+        .poll(recent)
+        .toEqual([
+          expect.stringMatching(/Thread 91.*5m/),
+          expect.stringMatching(/Thread 93.*12m/),
+          expect.stringMatching(/Thread 92.*30m/),
+        ]);
+      // Renaming a thread may bump updatedAt, but only a newer reply should displace the restore.
+      vi.mocked(useQuietThreadShells).mockReturnValue([
+        { ...newer, updatedAt: "2026-01-01T01:00:00.000Z", title: "Renamed" },
+        {
+          ...replied,
+          latestRun: { ...replied.latestRun, completedAt: "2026-01-01T00:58:00.000Z" },
+        },
+        restored,
+      ]);
+      await screen.rerender(ui());
+      await expect
+        .poll(recent)
+        .toEqual([
+          expect.stringMatching(/Thread 93.*2m/),
+          expect.stringMatching(/Thread 91.*5m/),
+          expect.stringMatching(/Renamed.*30m/),
+        ]);
+    },
+  );
+
   it("keeps unread completions in Done and moves the focused chat between Recent and Running", async () => {
     using stack = new DisposableStack();
     const settings = getClientSettings();

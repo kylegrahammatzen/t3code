@@ -1,7 +1,10 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
+import {
+  asLaunchingThread,
+  inboxReturnTimestampMs,
+} from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
@@ -1795,7 +1798,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       currentOnly={badgesAsIcons}
     />
   );
-  const activityTime = <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />;
+  const rowTimestamp =
+    variantAction === "unsettle"
+      ? resolveSettledThreadTimestamp(thread)
+      : props.section === "read"
+        ? new Date(inboxReturnTimestampMs(thread)).toISOString()
+        : resolveThreadActivityTimestamp(thread);
+  const activityTime = <RelativeTimeLabel timestamp={rowTimestamp} />;
   const runningSubagents = thread.runningSubagentCount ?? 0;
   const subagentsLabel = gt`${plural(
     { count: runningSubagents },
@@ -2293,13 +2302,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     </SharedTooltipTrigger>
                   ) : outline ? null : (
                     <span className="w-11 text-end text-xs whitespace-nowrap transition-opacity duration-200 starting:opacity-0 motion-reduce:transition-none">
-                      <TimeColumn
-                        timestamp={
-                          variantAction === "unsettle"
-                            ? resolveSettledThreadTimestamp(thread)
-                            : resolveThreadActivityTimestamp(thread)
-                        }
-                      />
+                      <TimeColumn timestamp={rowTimestamp} />
                     </span>
                   )}
                   {/* Keep status, time and provider aligned even after a provider switch. */}
@@ -2479,11 +2482,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     "flex items-center self-center justify-self-end tabular-nums text-secondary-label",
                   )}
                 >
-                  {statusInSlot && statusNode !== null ? (
-                    statusNode
-                  ) : timeInStatusSlot ? (
-                    <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
-                  ) : null}
+                  {statusInSlot && statusNode !== null
+                    ? statusNode
+                    : timeInStatusSlot
+                      ? activityTime
+                      : null}
                 </span>
                 {hasStatusSlotControls ? (
                   <span
