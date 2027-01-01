@@ -385,6 +385,73 @@ it("scrolls the agent list to the rows Show more adds", async () => {
   expect(list.clientHeight % 32).toBe(0);
 });
 
+it("counts the tasks an agent left running, in a row the list never cuts in half", async () => {
+  setup();
+  const projection = makeThreadProjectionFixture();
+  const agents = Array.from({ length: 12 }, (_, index) =>
+    makeLineageAgent(projection, `Agent ${index}`, "running"),
+  );
+  const command = (taskId: string) => ({ taskId, kind: "command" });
+  const shellWith = (index: number, pendingBackgroundTasks: unknown[]) => ({
+    ...projection.thread,
+    id: agents[index]!.childThreadId,
+    title: `Agent ${index}`,
+    lineage: {
+      parentThreadId: projection.thread.id,
+      rootThreadId: projection.thread.id,
+      relationshipToParent: "subagent",
+    },
+    forkedFrom: null,
+    pendingBackgroundTasks,
+  });
+  const watch = { taskId: "pull-request-watch:github.com/a/b#1", kind: "monitor" };
+  state.projection = { ...projection, subagents: agents };
+  state.relatedShells = [
+    shellWith(0, [command("a"), command("b"), watch]),
+    shellWith(1, [command("c")]),
+    shellWith(2, [watch]),
+  ];
+  const panel = (key: string) => (
+    <div key={key} style={{ width: 280 }}>
+      <ThreadRelationshipsPanel
+        environmentId={environmentId}
+        threadId={projection.thread.id}
+        showLineage
+        showSideChats
+      />
+    </div>
+  );
+  await using screen = await render(panel("busy"));
+  const row = (name: RegExp) => screen.getByRole("button", { name }).element();
+  await expect.element(screen.getByText("2 tasks running", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("1 task running", { exact: true })).toBeVisible();
+  expect(screen.container.querySelectorAll("[data-agent-running-tasks]")).toHaveLength(2);
+
+  // The task line adds height below the title and leaves the title where other rows have it.
+  const titleOffset = (button: Element) =>
+    button.querySelector("[dir]")!.getBoundingClientRect().top - button.getBoundingClientRect().top;
+  const busy = row(/^Agent 0/);
+  const quiet = row(/^Agent 2/);
+  expect(busy.getBoundingClientRect().height).toBe(48);
+  expect(quiet.getBoundingClientRect().height).toBe(32);
+  expect(titleOffset(busy)).toBeCloseTo(titleOffset(quiet), 0);
+
+  await screen.getByRole("button", { name: /^Show 6/ }).click();
+  const list = screen.getByRole("list", { name: "Related threads" }).element();
+  expect(list.children).toHaveLength(12);
+  list.scrollTop = 0;
+  const ends = [...list.children].map((child) => {
+    const { offsetTop, offsetHeight } = child as HTMLElement;
+    return offsetTop + offsetHeight;
+  });
+  expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+  expect(ends).toContain(list.clientHeight);
+
+  state.relatedShells = [shellWith(0, []), shellWith(1, [])];
+  await screen.rerender(panel("quiet"));
+  await expect.element(screen.getByText(/tasks? running/)).not.toBeInTheDocument();
+});
+
 it("opens an idle child beside the thread, and in its place with the modifier", async () => {
   setup();
   const projection = makeThreadProjectionFixture();

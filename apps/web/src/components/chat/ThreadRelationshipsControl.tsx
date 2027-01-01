@@ -46,6 +46,7 @@ import {
 } from "@t3tools/contracts/orchestrationV2";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
+import { isPullRequestWatchTask } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import { useNavigate, useRouter } from "@tanstack/react-router";
@@ -61,7 +62,7 @@ import {
   SquareIcon,
   UnplugIcon,
 } from "lucide-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, part, plural, T, useGT, useMessages, Var } from "gt-react";
 import {
   memo,
   useLayoutEffect,
@@ -147,6 +148,26 @@ function resolveThreadLineageWindow<Row>(
   return { visibleRows, hiddenCount: rows.length - visibleRows.length };
 }
 
+/** Rows with a task line are taller, so the list's own limit can end partway through one. */
+function fitWholeRows(list: HTMLElement) {
+  const { scrollTop } = list;
+  list.style.maxHeight = "";
+  const limit = list.clientHeight;
+  if (list.scrollHeight > limit) {
+    const lastWhole = [...list.children].findLast(
+      (row): row is HTMLElement =>
+        row instanceof HTMLElement && !row.inert && row.offsetTop + row.offsetHeight <= limit,
+    );
+    // Still bounded by the window, so a shorter one resizes the list and fits it again.
+    if (lastWhole) {
+      list.style.maxHeight = `min(${lastWhole.offsetTop + lastWhole.offsetHeight}px, 45dvh)`;
+    }
+  }
+  // Lifting the limit to measure can clamp a list scrolled to its end. Setting it otherwise would
+  // stop a smooth scroll.
+  if (list.scrollTop !== scrollTop) list.scrollTop = scrollTop;
+}
+
 function ThreadLineageRowList(props: {
   readonly hiddenCount: number;
   readonly onShowMore: () => void;
@@ -164,6 +185,12 @@ function ThreadLineageRowList(props: {
       previous.top === top && previous.bottom === bottom ? previous : { top, bottom },
     );
   });
+  const fitRows = useStableCallback(() => {
+    if (listRef.current) fitWholeRows(listRef.current);
+    updateFades();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures rows, whose task lines come and go without changing the list's own size
+  useLayoutEffect(fitRows, [props.children, fitRows]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes DOM row changes and disposes the list's Web Animations when it unmounts
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -180,17 +207,17 @@ function ThreadLineageRowList(props: {
         )
       ) {
         motion.update(true);
-        updateFades();
+        fitRows();
       }
     });
     observer.observe(list, { childList: true });
-    const stopObservingSize = observeResize(list, updateFades);
+    const stopObservingSize = observeResize(list, fitRows);
     return () => {
       observer.disconnect();
       stopObservingSize();
       motion.dispose();
     };
-  }, [updateFades]);
+  }, [fitRows]);
   const showMore = () => {
     const exhausting = props.hiddenCount <= THREAD_LINEAGE_PAGE_COUNT;
     const list = listRef.current;
@@ -406,6 +433,34 @@ function LineageSubagentTooltip({
   );
 }
 
+/** Work an agent left running: commands, monitors and its own agents, but not watched PRs. */
+const selectRunningTaskCount = (
+  shell: Pick<OrchestrationV2ThreadShell, "pendingBackgroundTasks"> | null | undefined,
+) => (shell?.pendingBackgroundTasks ?? []).filter((task) => !isPullRequestWatchTask(task)).length;
+
+// The padding keeps the first line exactly where a one-line row has it.
+const AGENT_ROW_WITH_TASKS_CLASS = "h-12 pb-4";
+
+function AgentRunningTasks({ count }: { readonly count: number }) {
+  const gt = useGT();
+  if (count === 0) return null;
+  return (
+    <span
+      data-agent-running-tasks
+      className="absolute left-2.5 top-7 flex items-center gap-1.5 text-xs font-normal leading-4 text-muted-foreground"
+    >
+      <Spinner aria-hidden role="presentation" className="size-2.5" />
+      {gt`${plural(
+        { count },
+        {
+          one: part`${{ count }} task running`,
+          other: part`${{ count }} tasks running`,
+        },
+      )}`}
+    </span>
+  );
+}
+
 const selectShellTitle = (shell: { readonly title: string } | null) =>
   shell === null ? null : shell.title;
 
@@ -425,6 +480,7 @@ function RemoteSubagentRow(props: {
   const { remoteChild } = props.agent;
   const childRef = scopeThreadRef(remoteChild.environmentId, remoteChild.threadId);
   const childTitle = useQuietThreadShellSelector(childRef, selectShellTitle);
+  const runningTasks = useQuietThreadShellSelector(childRef, selectRunningTaskCount);
   const connected = useEnvironmentConnected(remoteChild.environmentId);
   const titles = useEnvironmentQuery(
     connected && childTitle === null
@@ -449,7 +505,7 @@ function RemoteSubagentRow(props: {
   const opener = useLinkedThreadOpener(props.parentRef, remoteChild, title);
   const trigger = useSideThreadTrigger();
   return (
-    <li className="group relative flex h-8 items-center rounded-lg">
+    <li className="group relative flex min-h-8 items-center rounded-lg">
       <Tooltip>
         <TooltipTrigger
           delay={200}
@@ -458,6 +514,7 @@ function RemoteSubagentRow(props: {
               size="sm"
               variant="ghost"
               part="row"
+              className={runningTasks > 0 ? AGENT_ROW_WITH_TASKS_CLASS : undefined}
               {...(opener ? trigger(opener.open, { panel: opener.mode === "linked" }) : {})}
             />
           }
@@ -499,6 +556,7 @@ function RemoteSubagentRow(props: {
             fallbackIcon={BotIcon}
             status={status}
           />
+          <AgentRunningTasks count={runningTasks} />
         </TooltipTrigger>
         <TooltipPopup side="left">
           <LineageTooltipContent
@@ -1071,6 +1129,11 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     const projectedAgent = isAgentRow ? subagentsByThreadId.get(threadId) : undefined;
     const workflowGroup =
       projectedAgent === undefined ? undefined : workflowGroupsById.get(projectedAgent.id);
+    // Only live threads: a family or archived read would keep showing work that has ended.
+    const runningTasks =
+      isAgentRow && !workflowGroup && liveShellIds.has(threadId)
+        ? selectRunningTaskCount(childThread)
+        : 0;
     const agent = workflowGroup
       ? projectedAgent
       : (reconcileProjectedSubagent(projectedAgent, childThread) ?? undefined);
@@ -1207,6 +1270,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
         ) : (
           relationshipTrailing
         )}
+        <AgentRunningTasks count={runningTasks} />
       </>
     );
     const relationshipLink = (
@@ -1218,6 +1282,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
               size="sm"
               variant="ghost"
               part={workflowGroup ? "primary" : "row"}
+              className={runningTasks > 0 ? AGENT_ROW_WITH_TASKS_CLASS : undefined}
               {...openProps}
             />
           }
@@ -1250,7 +1315,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       );
     }
     return (
-      <li key={threadId} className="group relative flex h-8 items-center rounded-lg">
+      <li key={threadId} className="group relative flex min-h-8 items-center rounded-lg">
         {isMergeTarget ? (
           <div className={THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS}>
             <Tooltip>
@@ -1309,7 +1374,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
           relationshipLink
         )}
         {canStop && agent ? (
-          <div className="pointer-events-none absolute right-7.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
+          <div className="pointer-events-none absolute right-7.5 top-4 -translate-y-1/2 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
             <SharedTooltipTrigger
               render={
                 <ThreadDetailsControl
