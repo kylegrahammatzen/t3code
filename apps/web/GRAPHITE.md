@@ -23,6 +23,12 @@ Choose **View → Restore Bundled Frontend** to switch back. The desktop menu re
 - Limit charts use reported daily or longer windows from up to two providers. The frontend records readings locally as they arrive, up to 800 per account window over 16 days. Dotted projections estimate future use from the current pace. Hover for values and dates.
 - Activity and token charts use T3 Code’s existing usage data and access permissions. They appear when there is activity and enough room below the composer. A fresh installation may have little history.
 
+## Local HTML previews
+
+Open a local `.html` or `.htm` link in the file viewer. A page outside the thread workspace can load supported images, media, scripts and styles from its own folder and subfolders. The viewer and its **Open file in preview browser** action use T3’s existing preview rules. Keep the page and its assets together in a dedicated folder. References to parent folders such as `../images` fall outside that scope.
+
+External pages directly in the home directory or a drive root keep single-file access. Graphite also leaves remote environments, network shares, downloads and attachments on their normal T3 paths.
+
 ## Maintaining this branch
 
 Rebase onto the matching official release tag and update `customFrontendBaseVersion` in `vite.config.ts` together. The release commit may still carry an older package version. Keep the desktop bridge and hash routing intact.

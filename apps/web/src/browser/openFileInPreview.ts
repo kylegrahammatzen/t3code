@@ -27,6 +27,7 @@ import {
   useRightPanelStore,
 } from "~/rightPanelStore";
 
+import { externalHtmlFolderResource } from "./externalHtmlPreview";
 import { resolveBrowserDefaults } from "./browserDefaults";
 import { getMessages, msg } from "gt-react";
 import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/errors";
@@ -117,6 +118,7 @@ export async function openUrlInPreview<E>(input: {
 export async function openFileInPreview<AssetError, PreviewError>(input: {
   readonly threadRef: ScopedThreadRef;
   readonly filePath: string;
+  readonly localHomeDirectory?: string | undefined;
   readonly workspaceRoot: string | undefined;
   readonly httpBaseUrl: string;
   readonly createAssetUrl: (input: {
@@ -148,7 +150,11 @@ export async function openFileInPreview<AssetError, PreviewError>(input: {
   const assetResult = await input.createAssetUrl({
     environmentId: input.threadRef.environmentId,
     input: {
-      resource: {
+      resource: externalHtmlFolderResource(
+        input.filePath,
+        input.workspaceRoot,
+        input.localHomeDirectory,
+      ) ?? {
         _tag: insideWorkspace ? "workspace-file" : "media-file",
         threadId: input.threadRef.threadId,
         path: input.filePath,

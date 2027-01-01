@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   assetResources: [] as Array<import("@t3tools/contracts/assets").AssetResource>,
   mintUrl: vi.fn<() => Promise<string | null>>(),
   browserAssetMints: 0,
+  localPreview: false,
   openedBrowserUrls: [] as string[],
   diffWorkersReady: true,
 }));
@@ -49,13 +50,27 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
   ...(await original()),
   useAtomCommand: (() => state.writeFile) as never,
 }));
+vi.mock(import("~/state/clientHostEnvironment"), async (original) => {
+  const { Atom } = await import("effect/reactivity");
+  const actual = await original();
+  const local = Atom.make(true);
+  return {
+    ...actual,
+    clientHostEnvironmentAtom: (id: EnvironmentId | null) =>
+      state.localPreview ? local : actual.clientHostEnvironmentAtom(id),
+  };
+});
 vi.mock(import("~/state/server"), async (original) => {
   const actual = await original();
   const { Atom } = await import("effect/reactivity");
   const noConfig = Atom.make(null);
+  const localConfig = Atom.make({ homeDirectory: "/home/alex", environment: { capabilities: {} } });
   return {
     ...actual,
-    serverEnvironment: { ...actual.serverEnvironment, configValueAtom: (() => noConfig) as never },
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      configValueAtom: (() => (state.localPreview ? localConfig : noConfig)) as never,
+    },
   };
 });
 vi.mock(import("~/remoteOpen"), async (original) => ({
@@ -243,6 +258,7 @@ function setup() {
   state.writeFile.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   return {
     [Symbol.dispose]() {
+      state.localPreview = false;
       for (const [index, key] of keys.entries()) {
         const value = previous[index];
         if (value == null) localStorage.removeItem(key);
@@ -971,6 +987,27 @@ describe("workspace image previews", () => {
 });
 
 describe("open file in preview browser", () => {
+  it("loads a local HTML gallery in one click and scopes each page to its own folder", async () => {
+    using _settings = setup();
+    state.localPreview = true;
+    const first = "/reviews/gallery/index.html";
+    await using screen = await render(filePreview(first));
+    const gallery = { _tag: "draft-workspace-file", cwd: "/reviews/gallery", path: "index.html" };
+    await vi.waitFor(() => expect(state.assetResources.at(-1)).toEqual(gallery));
+    await screen.rerender(filePreview(first, "refresh"));
+    expect(state.assetResources.at(-1)).toEqual(gallery);
+
+    await screen.rerender(filePreview("/reviews/other/index.html"));
+    expect(state.assetResources.at(-1)).toEqual({ ...gallery, cwd: "/reviews/other" });
+    await screen.rerender(filePreview("/home/alex/index.html"));
+    expect(state.assetResources.at(-1)).toMatchObject({
+      _tag: "media-file",
+      path: "/home/alex/index.html",
+    });
+    await screen.rerender(filePreview("inside.html"));
+    expect(state.assetResources.at(-1)).toMatchObject({ _tag: "workspace-file" });
+  });
+
   it("mints a fresh asset URL on every click so the browser cannot reuse cached bytes", async () => {
     using _settings = setup();
     state.file = {
