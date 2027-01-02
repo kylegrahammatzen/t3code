@@ -45,7 +45,6 @@ it("offers to open a subagent running in a linked environment", async () => {
         backgroundWorkNowItems({
           environmentId: EnvironmentId.make("mac"),
           threadId: ThreadId.make("parent"),
-          locale: undefined,
           tasks: [
             {
               taskId: "remote-task",
@@ -88,6 +87,7 @@ it("offers to open a subagent running in a linked environment", async () => {
           stopDisabled: false,
           stopping: false,
           onStop: async () => undefined,
+          onStopSubagent: async () => undefined,
           onOpenThread: () => undefined,
         }).background
       }
@@ -95,7 +95,6 @@ it("offers to open a subagent running in a linked environment", async () => {
   );
   await screen.getByRole("button", { name: "Details", exact: true }).click();
   const details = page.getByRole("region", { name: "Background work" });
-  await expect.element(details.getByRole("heading", { name: "Subagents" })).toBeVisible();
   const agent = details.getByRole("button", { name: "Open subagent: Implement Anzen" });
   await expect.element(agent.getByText("Running")).toBeVisible();
   await screen.getByRole("button", { name: "Hide", exact: true }).click();
@@ -112,7 +111,6 @@ it("offers Details for a task the line already shows only when the line is cut o
           backgroundWorkNowItems({
             environmentId: EnvironmentId.make("test"),
             threadId: ThreadId.make("thread"),
-            locale: undefined,
             tasks: [
               {
                 taskId: "shell-task",
@@ -147,6 +145,7 @@ it("offers Details for a task the line already shows only when the line is cut o
             stopDisabled: false,
             stopping: false,
             onStop: async () => undefined,
+            onStopSubagent: async () => undefined,
             onOpenThread: () => undefined,
           }).background
         }
@@ -154,7 +153,7 @@ it("offers Details for a task the line already shows only when the line is cut o
     </div>
   );
   await using screen = await render(view(600));
-  await expect.element(page.getByText("Waiting · sleep 600 && echo done")).toBeVisible();
+  await expect.element(page.getByText("sleep 600 && echo done")).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
   await expect
     .element(page.getByRole("button", { name: "Details", exact: true }))
@@ -172,7 +171,6 @@ it("offers Details for a task the line already shows only when the line is cut o
   commandOutputAtom = commandOutput("");
   await screen.rerender(view(601));
   await screen.getByRole("button", { name: "Details", exact: true }).click();
-  await expect.element(details.getByText("Waiting")).toBeVisible();
   await expect.element(details.getByText("Command output stream")).toBeVisible();
 });
 
@@ -185,7 +183,6 @@ it("keeps the ticking timer out of the alert that says a task waits on you", asy
         backgroundWorkNowItems({
           environmentId: EnvironmentId.make("test"),
           threadId: ThreadId.make("thread"),
-          locale: "en",
           tasks: [
             {
               taskId: "sign-in",
@@ -223,6 +220,7 @@ it("keeps the ticking timer out of the alert that says a task waits on you", asy
           stopDisabled: false,
           stopping: false,
           onStop: async () => undefined,
+          onStopSubagent: async () => undefined,
           onOpenThread: () => undefined,
         }).userAction
       }
@@ -231,8 +229,117 @@ it("keeps the ticking timer out of the alert that says a task waits on you", asy
   await expect
     .element(page.getByRole("alert").getByText("Waiting on you", { exact: false }))
     .toBeVisible();
-  const timer = page.getByText(/^\d.*[dhms]$/);
+  const timer = page.getByText(/^\d+(h|m|s)$/);
   await expect.element(timer).toBeVisible();
   // Every tick inside an alert is announced again.
   expect(timer.element().closest("[aria-live], [role]")?.getAttribute("role")).not.toBe("alert");
+});
+
+it("lists every running task, and stops what the server can stop", async () => {
+  const startedAt = DateTime.makeUnsafe("2026-11-09T00:00:00Z");
+  const base = {
+    threadId: ThreadId.make("thread"),
+    runId: null,
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal: 1,
+    status: "running" as const,
+    startedAt,
+    completedAt: null,
+    updatedAt: startedAt,
+  };
+  const command = (id: string, description: string, needsUserAction = false) => ({
+    task: {
+      taskId: id,
+      itemId: TurnItemId.make(id),
+      kind: "command" as const,
+      description,
+      command: `run ${id}`,
+      ...(needsUserAction ? { needsUserAction: true as const } : {}),
+    },
+    item: {
+      ...base,
+      id: TurnItemId.make(id),
+      title: null,
+      type: "command_execution" as const,
+      input: `run ${id}`,
+    },
+  });
+  const agent = {
+    task: {
+      taskId: "agent",
+      itemId: TurnItemId.make("agent"),
+      kind: "subagent" as const,
+      description: "Review the change",
+    },
+    item: {
+      ...base,
+      id: TurnItemId.make("agent"),
+      title: "Review the change",
+      type: "subagent" as const,
+      subagentId: NodeId.make("agent-node"),
+      origin: "app_owned" as const,
+      driver: ProviderDriverKind.make("codex"),
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      childThreadId: null,
+      prompt: "",
+      result: null,
+    },
+  };
+  const onStop = vi.fn(async () => undefined);
+  const onStopSubagent = vi.fn(async () => undefined);
+  const view = (...work: Array<ReturnType<typeof command> | typeof agent>) => {
+    const { userAction, background } = backgroundWorkNowItems({
+      environmentId: EnvironmentId.make("test"),
+      threadId: ThreadId.make("thread"),
+      tasks: work.map(({ task }) => task),
+      turnItems: work.map(({ item }) => item),
+      stopDisabled: false,
+      stopping: false,
+      onStop,
+      onStopSubagent,
+      onOpenThread: () => undefined,
+    });
+    return (
+      <div style={{ width: 700 }}>
+        <ThreadNow attention={userAction} work={background} goal={null} />
+      </div>
+    );
+  };
+  const build = command("build", "Build both versions and check that they start");
+  const signIn = command("sign-in", "Sign in to finish the deploy", true);
+
+  await using screen = await render(view(build, command("tests", "Run the tests"), agent, signIn));
+  const running = screen.getByRole("list", { name: "Running" });
+  expect(running.element().children).toHaveLength(3);
+  await expect
+    .element(screen.getByRole("list", { name: "Waiting on you" }).getByText(/Sign in/))
+    .toBeVisible();
+
+  // The server ends commands together but can end one agent, so only the agent has its own Stop.
+  expect(running.getByRole("button", { name: /^Stop/ }).elements()).toHaveLength(1);
+  await running.getByRole("button", { name: "Stop Review the change" }).click();
+  expect(onStopSubagent).toHaveBeenCalledWith(agent.item);
+  expect(onStop).not.toHaveBeenCalled();
+  await screen.getByRole("button", { name: "Stop all" }).click();
+  expect(onStop).toHaveBeenCalledOnce();
+
+  // Details opens under its own row.
+  const row = running.getByRole("listitem").filter({ hasText: "Build both versions" });
+  await row.getByRole("button", { name: "Details" }).click();
+  await expect.element(row.getByText("run build")).toBeVisible();
+  expect(page.getByRole("region", { name: "Background work" }).elements()).toHaveLength(1);
+
+  await screen.getByRole("button", { name: "Running 3" }).click();
+  await expect.element(running).not.toBeInTheDocument();
+
+  // Alone, a command's own Stop ends exactly it.
+  await screen.rerender(view(build));
+  await screen.getByRole("button", { name: "Running 1" }).click();
+  await running.getByRole("button", { name: "Stop", exact: true }).click();
+  expect(onStop).toHaveBeenCalledTimes(2);
+  await expect.element(screen.getByRole("button", { name: "Stop all" })).not.toBeInTheDocument();
 });

@@ -26,7 +26,7 @@ interface ThreadNowDisclosureState {
   readonly panelId: string;
 }
 
-const ThreadNowDisclosureContext = createContext<ThreadNowDisclosureState | null>(null);
+export const ThreadNowDisclosureContext = createContext<ThreadNowDisclosureState | null>(null);
 
 export function useThreadNowDisclosure(): ThreadNowDisclosureState {
   const ctx = use(ThreadNowDisclosureContext);
@@ -43,6 +43,27 @@ export interface ThreadNowItem {
   readonly description?: ReactNode;
   readonly actions?: ReactNode;
   readonly details?: ReactNode;
+}
+
+/** State that takes more than a line, such as a list of background work. */
+export interface ThreadNowSection {
+  readonly id: string;
+  readonly section: ReactNode;
+}
+
+/** Marks the text's parent while the text is cut off, for actions that matter only then. */
+export function useTextCutOffRef() {
+  const textRef = useRef<HTMLSpanElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- only layout knows whether the text fits, and new text can overflow without a resize; actions that only repeat the text show when it does not fit
+  useLayoutEffect(() => {
+    const text = textRef.current;
+    if (!text) return;
+    const measure = () =>
+      text.parentElement?.toggleAttribute("data-text-cut-off", text.scrollWidth > text.clientWidth);
+    measure();
+    return observeResize(text, measure);
+  });
+  return textRef;
 }
 
 /** Matches ThreadStatusLine, so every line at the end of the timeline reads as one family. */
@@ -64,16 +85,7 @@ function ThreadNowLine({
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const textRef = useRef<HTMLSpanElement>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- only layout knows whether the text fits, and new text can overflow without a resize; actions that only repeat the text show when it does not fit
-  useLayoutEffect(() => {
-    const text = textRef.current;
-    if (!text) return;
-    const measure = () =>
-      text.parentElement?.toggleAttribute("data-text-cut-off", text.scrollWidth > text.clientWidth);
-    measure();
-    return observeResize(text, measure);
-  });
+  const textRef = useTextCutOffRef();
   return (
     <ThreadNowDisclosureContext value={{ open, setOpen, panelId }}>
       <div className="mx-auto w-full max-w-(--chat-content-max-width)">
@@ -155,14 +167,20 @@ export function ThreadNow({
   goal,
 }: {
   /** Something that needs you elsewhere, such as a subagent's question. */
-  readonly attention: ThreadNowItem | null;
-  readonly work: ThreadNowItem | null;
+  readonly attention: ThreadNowItem | ThreadNowSection | null;
+  readonly work: ThreadNowItem | ThreadNowSection | null;
   readonly goal: ThreadNowItem | null;
 }): ReactNode {
   return (
     <>
-      {attention ? <ThreadNowLine item={attention} announce /> : null}
-      {work ? <ThreadNowLine item={work} /> : null}
+      {attention ? (
+        "section" in attention ? (
+          attention.section
+        ) : (
+          <ThreadNowLine item={attention} announce />
+        )
+      ) : null}
+      {work ? "section" in work ? work.section : <ThreadNowLine item={work} /> : null}
       {goal ? <ThreadNowLine item={goal} /> : null}
     </>
   );

@@ -702,21 +702,26 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         })
       : null;
   const backgroundWorkNow = activeThread
-    ? backgroundWorkNowItems(
-        {
-          environmentId,
-          threadId: activeThread.id,
-          tasks: activeBackgroundTasks,
-          turnItems,
-          locale,
-          // Interrupt stops the active run first, not this work; the composer owns that Stop.
-          stopDisabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,
-          stopping: isStoppingBackgroundWork,
-          onStop: handleStopBackgroundWorkStable,
-          onOpenThread: onOpenRelatedThreadStable,
+    ? backgroundWorkNowItems({
+        environmentId,
+        threadId: activeThread.id,
+        tasks: activeBackgroundTasks,
+        turnItems,
+        // Interrupt stops the active run first, not this work; the composer owns that Stop.
+        stopDisabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,
+        stopping: isStoppingBackgroundWork,
+        onStop: handleStopBackgroundWorkStable,
+        onStopSubagent: async (agent) => {
+          const result = await interruptThreadTurn({
+            environmentId,
+            input: { threadId: agent.threadId, subagentId: agent.subagentId },
+          });
+          if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+            toastManager.add({ type: "error", title: gt`Could not stop subagent` });
+          }
         },
-        messages,
-      )
+        onOpenThread: onOpenRelatedThreadStable,
+      })
     : null;
   const snoozedUntil = activeThreadShell?.snoozedUntil ?? null;
   const settledAt = activeThreadShell?.settledAt ?? null;
