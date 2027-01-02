@@ -39,6 +39,7 @@ vi.mock(import("../../state/entities"), async (importOriginal) => ({
 }));
 
 import { render } from "../../../test/render";
+import { ThreadNow } from "./ThreadNow";
 import { useThreadLifecycle } from "./useThreadLifecycle";
 
 const environmentId = EnvironmentId.make("environment:test");
@@ -150,7 +151,7 @@ function RestoreBranchHarness(props: {
     <>
       {lifecycle.childInputNow?.description}
       {lifecycle.childInputNow?.actions}
-      {lifecycle.workNow?.actions}
+      <ThreadNow attention={null} work={lifecycle.workNow} goal={null} />
       <button
         type="button"
         disabled={lifecycle.isRestoringThreadBranch}

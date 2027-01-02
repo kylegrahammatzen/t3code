@@ -6,6 +6,7 @@ const tones = {
   muted: { label: "text-sidebar-muted-foreground", line: "bg-sidebar-border/50" },
   emphasized: { label: "text-sidebar-foreground/80", line: "bg-sidebar-foreground/25" },
   accent: { label: "text-primary", line: "bg-primary/50" },
+  warning: { label: "text-warning-foreground", line: "bg-warning/50" },
 } as const;
 
 export function CollapsibleSectionHeader({
@@ -32,7 +33,10 @@ export function CollapsibleSectionHeader({
     variant === "panel" ? "ps-2 pe-2.5" : "px-2",
     tones[tone].label,
     dense && "h-6 gap-1.5",
-    dense && expanded !== undefined && "transition-colors hover:text-sidebar-foreground",
+    dense &&
+      expanded !== undefined &&
+      tone !== "warning" &&
+      "transition-colors hover:text-sidebar-foreground",
   );
   const content = (
     <>
