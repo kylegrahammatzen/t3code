@@ -6,11 +6,9 @@ import {
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { environmentServerConfigsAtom, themeServerSettingsAtom } from "../state/server";
-import { getThemeDefinition, singleAppearanceOf, subscribeToCustomThemes } from "../themePalette";
 import { getClientSettings, persistClientSettingsUpdate } from "./useSettings";
-import { getThemeSnapshot, setAppearanceMode, setTheme } from "./useTheme";
+import { setAppearanceMode } from "./useTheme";
 
-const APPLIED_DEFAULT_THEME_STORAGE_PREFIX = "t3code:default-theme-applied:v2:";
 const APPLIED_DEFAULT_APPEARANCE_STORAGE_PREFIX = "t3code:default-appearance-applied:v1:";
 
 /** Include set time so reasserting the same theme still applies. */
@@ -37,16 +35,6 @@ export function defaultThemeToApply(input: {
   return generation;
 }
 
-/** A single-appearance theme sets its own mode unless a mode was set with it or after it. */
-function themeSetsOwnMode(input: {
-  readonly defaultThemeSetAt: string;
-  readonly defaultAppearance: string;
-  readonly defaultAppearanceSetAt: string;
-}): boolean {
-  // ISO timestamps from one server compare correctly as strings.
-  return input.defaultAppearance === "" || input.defaultAppearanceSetAt < input.defaultThemeSetAt;
-}
-
 function readAppliedGeneration(storageKey: string): string | null {
   if (typeof window === "undefined") return null;
   try {
@@ -56,48 +44,17 @@ function readAppliedGeneration(storageKey: string): string | null {
   }
 }
 
-function writeAppliedGeneration(storageKey: string, generation: string): boolean {
+function writeAppliedGeneration(storageKey: string, generation: string): void {
   try {
     window.localStorage.setItem(storageKey, generation);
-    return true;
   } catch {
-    return false;
+    // Applied again on the next launch.
   }
 }
 
-function adoptDefaultTheme(): void {
+/** The environment's mode applies once per set, then local choices win. */
+function adoptDefaultAppearance(): void {
   if (typeof window === "undefined") return;
-  const environmentId = appAtomRegistry.get(localEnvironmentIdAtom);
-  if (environmentId === null) return;
-  const settings = appAtomRegistry.get(themeServerSettingsAtom);
-  const { defaultTheme, defaultThemeSetAt } = settings;
-  const definition = getThemeDefinition(defaultTheme);
-  const storageKey = `${APPLIED_DEFAULT_THEME_STORAGE_PREFIX}${environmentId}`;
-  const generation = defaultThemeToApply({
-    environmentId,
-    defaultTheme,
-    defaultThemeSetAt,
-    appliedGeneration: readAppliedGeneration(storageKey),
-    resolves: definition !== null || defaultTheme === "",
-  });
-  if (generation === null) return;
-  if (definition === null) {
-    // The stock theme keeps the client's own light, dark, or system mode.
-    if (setTheme(getThemeSnapshot().appearanceMode)) writeAppliedGeneration(storageKey, generation);
-    return;
-  }
-
-  // A single-appearance theme needs both preference and appearance writes to take effect.
-  if (!setTheme(defaultTheme)) return;
-  const half = singleAppearanceOf(definition);
-  // Only record adoption after both writes succeed, so an appearance failure remains retryable.
-  if (half !== null && themeSetsOwnMode(settings) && !setAppearanceMode(half)) return;
-  writeAppliedGeneration(storageKey, generation);
-}
-
-/** Like the theme, the environment's mode applies once per set, then local choices win. */
-function adoptDefaultAppearance(): boolean {
-  if (typeof window === "undefined") return true;
   const environmentId = appAtomRegistry.get(localEnvironmentIdAtom);
   const { defaultAppearance, defaultAppearanceSetAt } =
     appAtomRegistry.get(themeServerSettingsAtom);
@@ -109,8 +66,8 @@ function adoptDefaultAppearance(): boolean {
     appliedGeneration: readAppliedGeneration(storageKey),
     resolves: true,
   });
-  if (generation === null || defaultAppearance === "") return true;
-  return setAppearanceMode(defaultAppearance) && writeAppliedGeneration(storageKey, generation);
+  if (generation === null || defaultAppearance === "") return;
+  if (setAppearanceMode(defaultAppearance)) writeAppliedGeneration(storageKey, generation);
 }
 
 // The newest set queued, so repeated config pushes do not queue it again while it saves.
@@ -146,27 +103,18 @@ export function localSidebarRowLayoutSetAt(): string {
   );
 }
 
-function adoptDefaults(): void {
-  // Mode first, so a newer single-appearance theme can still set its own mode
-  // and the stock theme keeps the adopted mode rather than the one before it.
-  if (!adoptDefaultAppearance()) return;
-  adoptDefaultTheme();
-}
-
 /**
- * Applies the theme environment's default theme once per generation. Start it after the
- * environment theme sync so a first-run client adopting the environment's own theme finds it
- * already in the library; it re-checks when published or custom palettes change, so a theme
- * that resolves late still applies.
+ * Applies the environment's light or dark mode and sidebar rows once per set. Its default theme is
+ * left alone: those themes are drawn for the stock layout, and would recolor Graphite without
+ * anyone picking them here.
  */
 export function startDefaultThemeAdoption(): () => void {
   const unsubscribes = [
-    appAtomRegistry.subscribe(localEnvironmentIdAtom, adoptDefaults),
-    appAtomRegistry.subscribe(themeServerSettingsAtom, adoptDefaults),
-    subscribeToCustomThemes(adoptDefaults),
+    appAtomRegistry.subscribe(localEnvironmentIdAtom, adoptDefaultAppearance),
+    appAtomRegistry.subscribe(themeServerSettingsAtom, adoptDefaultAppearance),
     appAtomRegistry.subscribe(environmentServerConfigsAtom, adoptAgentSidebarRowLayout),
   ];
-  adoptDefaults();
+  adoptDefaultAppearance();
   adoptAgentSidebarRowLayout();
   return () => {
     for (const unsubscribe of unsubscribes) unsubscribe();
